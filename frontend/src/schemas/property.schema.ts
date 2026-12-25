@@ -1,0 +1,32 @@
+import { z } from 'zod';
+
+export const propertySchema = z.object({
+  title: z.string().min(3, 'Title must be at least 3 characters').max(300),
+  categoryId: z.string().min(1, 'Category is required'),
+  propertyTypeId: z.string().min(1, 'Property type is required'),
+  purpose: z.enum(['SALE', 'RENT', 'LEASE']),
+  status: z.enum(['DRAFT', 'PUBLISHED', 'SOLD', 'RENTED', 'ARCHIVED']).default('DRAFT'),
+  price: z.coerce.number().nonnegative().optional(),
+  priceType: z.enum(['FIXED', 'NEGOTIABLE', 'PER_MONTH', 'PER_SQFT', 'CALL_FOR_PRICE']).default('FIXED'),
+  areaSqft: z.coerce.number().positive().optional(),
+  bedrooms: z.coerce.number().int().min(0).max(100).optional(),
+  bathrooms: z.coerce.number().int().min(0).max(100).optional(),
+  balconies: z.coerce.number().int().min(0).max(50).optional(),
+  floorNumber: z.coerce.number().int().min(0).max(200).optional(),
+  totalFloors: z.coerce.number().int().min(0).max(200).optional(),
+  parkingSpaces: z.coerce.number().int().min(0).max(100).optional(),
+  facing: z.string().max(50).optional(),
+  yearBuilt: z.coerce.number().int().min(1800).max(2100).optional(),
+  address: z.string().max(1000).optional(),
+  latitude: z.coerce.number().min(-90).max(90).optional(),
+  longitude: z.coerce.number().min(-180).max(180).optional(),
+  areaId: z.string().min(1).optional(),
+  isFeatured: z.boolean().default(false),
+  isVerified: z.boolean().default(false),
+  videoUrl: z.string().url('Must be a valid URL').optional().or(z.literal('')),
+  seoTitle: z.string().max(200).optional(),
+  seoDescription: z.string().max(500).optional(),
+  seoImage: z.string().url().optional().or(z.literal('')),
+  amenityIds: z.array(z.string()).default([]),
+});
+export type PropertyInput = z.infer<typeof propertySchema>;
