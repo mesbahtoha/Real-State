@@ -9,7 +9,7 @@ import { useT } from '@/i18n/client';
 import { NAV_ITEMS } from '@/lib/constants';
 import { cn, formatPhone, phoneHref } from '@/lib/utils';
 import { Logo } from './Logo';
-import { LanguageLink, ThemeToggle } from './Preferences';
+import { LanguageLink } from './Preferences';
 
 export function Navbar({ name, logoUrl, phone }: { name: string; logoUrl?: string | null; phone?: string | null }) {
   const t = useT();
@@ -42,7 +42,6 @@ export function Navbar({ name, logoUrl, phone }: { name: string; logoUrl?: strin
             </a>
           )}
           <LanguageLink />
-          <ThemeToggle />
           <button type="button" className="-mr-2 rounded-md p-2.5 hover:bg-mist-deep lg:hidden" aria-label={t('Open menu')} aria-expanded={open} onClick={() => setOpen(true)}>
             <Menu className="h-6 w-6" aria-hidden="true" />
           </button>

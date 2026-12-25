@@ -3,7 +3,8 @@
 @tailwind utilities;
 
 :root {
-  color-scheme: light;
+  /* Also keeps browsers from darkening the page by themselves. */
+  color-scheme: only light;
   --ink: 18 48 46; /* #12302E */
   --ink-soft: 71 97 94; /* #47615E */
   --surface: 255 255 255; /* #FFFFFF */
@@ -16,21 +17,6 @@
   --flame-light: 251 227 220; /* #FBE3DC */
   --line: 200 217 211; /* #C8D9D3 */
   --deep: 18 48 46; /* #12302E */
-}
-:root[data-theme='dark'] {
-  color-scheme: dark;
-  --ink: 230 240 236; /* #E6F0EC */
-  --ink-soft: 166 189 183; /* #A6BDB7 */
-  --surface: 15 27 26; /* #0F1B1A */
-  --pond: 108 203 185; /* #6CCBB9 */
-  --pond-light: 29 66 60; /* #1D423C */
-  --mist: 22 39 37; /* #162725 */
-  --mist-deep: 33 57 53; /* #213935 */
-  --sun-light: 74 59 14; /* #4A3B0E */
-  --flame: 255 158 135; /* #FF9E87 */
-  --flame-light: 71 33 26; /* #47211A */
-  --line: 44 71 67; /* #2C4743 */
-  --deep: 9 18 17; /* #091211 */
 }
 
 @layer base {

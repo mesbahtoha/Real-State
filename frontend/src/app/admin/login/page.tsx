@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { Logo } from '@/components/layout/Logo';
-import { LanguageButton, ThemeToggle } from '@/components/layout/Preferences';
+import { LanguageButton } from '@/components/layout/Preferences';
 import { translate } from '@/i18n/core';
 import { adminDictionary, getAdminLang } from '@/i18n/server';
 import { getSettings, siteName } from '@/lib/server-api';
@@ -16,7 +16,6 @@ export default async function AdminLoginPage({ searchParams }: { searchParams: P
       <div className="w-full max-w-sm">
         <div className="mb-6 flex justify-end gap-1">
           <LanguageButton />
-          <ThemeToggle />
         </div>
         <Logo name={name} logoUrl={settings.logoUrl} />
         <h1 className="display mt-8 text-title">{translate(dictionary, 'Sign in')}</h1>

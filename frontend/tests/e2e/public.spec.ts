@@ -17,12 +17,10 @@ for (const path of PAGES) {
 }
 
 for (const path of ['/bn', '/bn/properties', '/bn/categories/land', '/bn/locations', '/bn/contact', '/bn/faq']) {
-  test(`${path} is in Bangla, dark, fits the screen and is accessible`, async ({ page }) => {
+  test(`${path} is in Bangla, fits the screen and is accessible`, async ({ page }) => {
     if (path === '/bn') test.slow();
-    await page.emulateMedia({ colorScheme: 'dark' });
     await page.goto(path);
     await expect(page.locator('html')).toHaveAttribute('lang', 'bn');
-    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(/[\u0980-\u09ff]/);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow).toBeLessThanOrEqual(0);
@@ -44,16 +42,11 @@ test('the language can be changed, keeps the search and stays while browsing', a
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
 });
 
-test('dark mode can be switched and is remembered', async ({ page }) => {
+test('the site stays light on a device in dark mode', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
   await page.goto('/about');
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-  await page.getByRole('button', { name: 'Dark mode' }).click();
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await page.reload();
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await page.goto('/properties');
-  const { violations } = await new AxeBuilder({ page }).analyze();
-  expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(' | ')}`)).toEqual([]);
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(page.getByRole('button', { name: /dark|light/i })).toHaveCount(0);
 });
 
 test('the menu bar leads home and marks the current page', async ({ page, isMobile }) => {

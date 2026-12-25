@@ -7,7 +7,7 @@ import {
   MapPin, Menu, MessageSquareQuote, Search, Settings, Shapes, Sparkles, Tags, Users, type LucideIcon,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { LanguageButton, ThemeToggle } from '@/components/layout/Preferences';
+import { LanguageButton } from '@/components/layout/Preferences';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { Link } from '@/components/ui/Link';
@@ -115,7 +115,6 @@ export function AdminHeader() {
       <div className="flex items-center gap-1 sm:gap-2">
         {admin && <span className="hidden px-2 text-ink-soft md:inline">{admin.name}</span>}
         <LanguageButton />
-        <ThemeToggle />
         <Link href="/" target="_blank" className="inline-flex h-9 items-center gap-2 rounded-md px-3 text-sm font-semibold hover:bg-mist-deep">
           <ExternalLink className="h-4 w-4" aria-hidden="true" /> <span className="max-md:sr-only">{t('View site')}</span>
         </Link>

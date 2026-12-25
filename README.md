@@ -1,6 +1,6 @@
 # Real-State
 
-A real estate website for Bangladesh: visitors search flats, houses, land and offices, see where a home sits in its building in 3D, and book a visit. Admins manage listings, photos, locations, inquiries and the site's content. Both the site and the admin area come in English and Bangla, with a light and a dark mode.
+A real estate website for Bangladesh: visitors search flats, houses, land and offices, see where a home sits in its building in 3D, and book a visit. Admins manage listings, photos, locations, inquiries and the site's content. Both the site and the admin area come in English and Bangla.
 
 ![Homepage](frontend/public/og.jpg)
 

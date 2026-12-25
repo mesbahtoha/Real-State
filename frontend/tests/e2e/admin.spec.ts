@@ -182,13 +182,11 @@ test.describe('signed in', () => {
     await expect(page.getByText('Saved changes')).toBeVisible();
   });
 
-  test('the admin area speaks Bangla and has a dark mode', async ({ page }) => {
+  test('the admin area speaks Bangla', async ({ page }) => {
     await page.goto('/admin/dashboard/properties/new');
     await page.getByRole('button', { name: 'বাংলা' }).click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('প্রপার্টি যোগ করুন');
     await expect(page.locator('html')).toHaveAttribute('lang', 'bn');
-    await page.getByRole('button', { name: 'ডার্ক মোড' }).click();
-    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     await page.getByRole('button', { name: 'প্রপার্টি যোগ করুন' }).click();
     await expect(page.getByText('শিরোনামে অন্তত ৩ অক্ষর দিন')).toBeVisible();
     const { violations } = await new AxeBuilder({ page }).analyze();

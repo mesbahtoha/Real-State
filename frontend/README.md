@@ -21,7 +21,6 @@ Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS and Three.js. See th
 
 - **Sessions.** Requests to `/auth` and `/admin` go through `/api/v1` on this site, which `next.config.mjs` forwards to the API. The session cookie is therefore first-party and works when the API has another domain. Public requests go straight to the API, so its rate limits see each visitor's own address.
 - **Languages.** Write interface text in English inside `t('…')` and add the Bangla to `src/i18n`, with `#` for any number. A unit test lists every text without a translation. Use `Link` from `components/ui/Link` on public pages so visitors stay in their language. What admins type, such as listing titles, is shown as typed.
-- **Dark mode.** Follows the device until the visitor chooses. Use the named colours (`surface`, `ink`, `mist` and so on), which change by themselves.
 - **Environment.** `NEXT_PUBLIC_*` and `API_INTERNAL_URL` are written into the build. Build again after changing them.
 - **3D.** Three.js loads after the page is readable. It stops drawing off screen, stands still for visitors who ask for reduced motion, and drops its ambient movement on slow devices. Without WebGL, the category links and captions remain.
 - **Listings without photos** get a drawing made from their own details, with the right floor lit.

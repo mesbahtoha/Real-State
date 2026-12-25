@@ -3,13 +3,12 @@ import type { Config } from 'tailwindcss';
 const token = (name: string) => `rgb(var(--${name}) / <alpha-value>)`;
 
 const config: Config = {
-  darkMode: ['selector', '[data-theme="dark"]'],
   content: ['./src/**/*.{ts,tsx}'],
   theme: {
     extend: {
       colors: {
         // Named after what they are drawn from: pond water, morning mist, and Dhaka's flowering street trees.
-        // These change with the theme; their values are in globals.css.
+        // Their values are in globals.css.
         ink: { DEFAULT: token('ink'), soft: token('ink-soft') },
         surface: token('surface'),
         pond: { DEFAULT: token('pond'), light: token('pond-light') },
