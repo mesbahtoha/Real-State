@@ -13,6 +13,17 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+/** Admin changes that visitors can see. Inquiries and visits are not shown on the site. */
+const SHOWN = /^\/admin\/(?!leads|visit-requests|media)/;
+
+api.interceptors.response.use(async (response) => {
+  if (response.config.method !== 'get' && SHOWN.test(response.config.url ?? '')) {
+    // If this fails the change still appears, only a few minutes later.
+    await fetch('/api/revalidate', { method: 'POST', signal: AbortSignal.timeout(5000) }).catch(() => undefined);
+  }
+  return response;
+});
+
 api.interceptors.response.use(undefined, (error: AxiosError) => {
   const { pathname } = window.location;
   if (error.response?.status === 401 && pathname.startsWith('/admin') && pathname !== '/admin/login') {

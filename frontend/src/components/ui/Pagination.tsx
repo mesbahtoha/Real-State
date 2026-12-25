@@ -5,7 +5,7 @@ import { buttonClass } from './Button';
 export function PageLinks({ page, totalPages, hrefFor }: { page: number; totalPages: number; hrefFor: (page: number) => string }) {
   if (totalPages <= 1) return null;
   return (
-    <nav aria-label="Pages" className="flex items-center justify-between gap-4 border-t border-line pt-6">
+    <nav aria-label="Pages of results" className="flex items-center justify-between gap-4 border-t border-line pt-6">
       {page > 1 ? (
         <Link href={hrefFor(page - 1)} rel="prev" className={buttonClass('outline')}>
           Previous

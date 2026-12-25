@@ -1,10 +1,10 @@
 import { z } from 'zod';
-import { optionalEmail, optionalText, optionalUrl } from '../../utils/validation';
+import { optionalEmail, optionalText, optionalImage } from '../../utils/validation';
 
 export const updateSettingsSchema = z.object({
   siteName: optionalText(200),
-  logoUrl: optionalUrl(),
-  faviconUrl: optionalUrl(),
+  logoUrl: optionalImage(),
+  faviconUrl: optionalImage(),
   siteTitle: optionalText(300),
   siteDescription: optionalText(1000),
   phone: optionalText(30),

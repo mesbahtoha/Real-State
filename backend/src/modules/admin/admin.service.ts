@@ -3,6 +3,7 @@ import { AppError } from '../../utils/AppError';
 import { hashPassword } from '../../utils/password';
 import { getPagination } from '../../utils/pagination';
 import { logActivity } from '../../utils/activity';
+import { forgetAdmins } from '../../middlewares/auth.middleware';
 import type { z } from 'zod';
 import type { createAdminSchema, updateAdminSchema } from './admin.validation';
 
@@ -51,6 +52,7 @@ export const adminService = {
       where: { id },
       data: { ...rest, ...(password ? { passwordHash: await hashPassword(password) } : {}) },
     });
+    forgetAdmins();
     await logActivity({ adminId: actorId, action: 'UPDATE', entity: 'Admin', entityId: id, description: `Admin updated: ${admin.email}` });
     return sanitize(admin);
   },
@@ -58,34 +60,27 @@ export const adminService = {
   async remove(id: string, actorId?: string) {
     if (id === actorId) throw AppError.badRequest('You cannot delete your own account');
     const admin = await prisma.admin.delete({ where: { id } });
+    forgetAdmins();
     await logActivity({ adminId: actorId, action: 'DELETE', entity: 'Admin', entityId: id, description: `Admin deleted: ${admin.email}` });
   },
 
   async dashboard() {
-    const [
-      total, published, draft, sold, rented, featured,
-      totalLeads, newLeads, contactedLeads, closedLeads,
-      totalVisits, pendingVisits, confirmedVisits, completedVisits,
-    ] = await Promise.all([
-      prisma.property.count(),
-      prisma.property.count({ where: { status: 'PUBLISHED' } }),
-      prisma.property.count({ where: { status: 'DRAFT' } }),
-      prisma.property.count({ where: { status: 'SOLD' } }),
-      prisma.property.count({ where: { status: 'RENTED' } }),
+    // Grouped counts: 4 short queries instead of 14, which matters when the database is far away.
+    const [properties, featured, leads, visits] = await Promise.all([
+      prisma.property.groupBy({ by: ['status'], _count: { _all: true } }),
       prisma.property.count({ where: { isFeatured: true } }),
-      prisma.lead.count(),
-      prisma.lead.count({ where: { status: 'NEW' } }),
-      prisma.lead.count({ where: { status: 'CONTACTED' } }),
-      prisma.lead.count({ where: { status: 'CLOSED' } }),
-      prisma.visitRequest.count(),
-      prisma.visitRequest.count({ where: { status: 'PENDING' } }),
-      prisma.visitRequest.count({ where: { status: 'CONFIRMED' } }),
-      prisma.visitRequest.count({ where: { status: 'COMPLETED' } }),
+      prisma.lead.groupBy({ by: ['status'], _count: { _all: true } }),
+      prisma.visitRequest.groupBy({ by: ['status'], _count: { _all: true } }),
     ]);
+    const tally = <S extends string>(rows: Array<{ status: S; _count: { _all: number } }>) => ({
+      total: rows.reduce((n, r) => n + r._count._all, 0),
+      of: (status: S) => rows.find((r) => r.status === status)?._count._all ?? 0,
+    });
+    const [p, l, v] = [tally(properties), tally(leads), tally(visits)];
     return {
-      properties: { total, published, draft, sold, rented, featured },
-      leads: { total: totalLeads, new: newLeads, contacted: contactedLeads, closed: closedLeads },
-      visitRequests: { total: totalVisits, pending: pendingVisits, confirmed: confirmedVisits, completed: completedVisits },
+      properties: { total: p.total, published: p.of('PUBLISHED'), draft: p.of('DRAFT'), sold: p.of('SOLD'), rented: p.of('RENTED'), featured },
+      leads: { total: l.total, new: l.of('NEW'), contacted: l.of('CONTACTED'), closed: l.of('CLOSED') },
+      visitRequests: { total: v.total, pending: v.of('PENDING'), confirmed: v.of('CONFIRMED'), completed: v.of('COMPLETED') },
     };
   },
 };

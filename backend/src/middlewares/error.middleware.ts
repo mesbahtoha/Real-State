@@ -38,6 +38,11 @@ export function errorHandler(err: any, _req: Request, res: Response, _next: Next
       statusCode = 500;
       message = 'Database request failed.';
     }
+  } else if (err instanceof Prisma.PrismaClientUnknownRequestError && err.message.includes('code: "23001"')) {
+    // PostgreSQL 18 reports a blocked delete with a code this Prisma version does not know.
+    statusCode = 400;
+    errors = undefined;
+    message = 'This is still in use, so it cannot be deleted.';
   } else if (err instanceof Prisma.PrismaClientValidationError) {
     statusCode = 400;
     message = 'Invalid data sent to database.';

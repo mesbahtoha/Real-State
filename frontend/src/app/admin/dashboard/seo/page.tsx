@@ -26,7 +26,7 @@ export default function SeoAdminPage() {
                     { name: 'metaTitle', label: 'Title', hint: 'About 60 characters fit in search results.' },
                     { name: 'metaDescription', label: 'Description', kind: 'textarea', hint: 'About 155 characters fit.' },
                     { name: 'keywords', label: 'Keywords' },
-                    { name: 'ogImage', label: 'Sharing image address', kind: 'url' },
+                    { name: 'ogImage', label: 'Sharing image', kind: 'image', hint: 'Shown when the page is shared on Facebook or WhatsApp.' },
                   ]}
                   onSave={async (payload) => {
                     await seoService.update(s.pageKey, payload);

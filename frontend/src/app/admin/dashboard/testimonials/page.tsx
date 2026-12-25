@@ -17,6 +17,7 @@ export default function TestimonialsAdminPage() {
       fields={[
         { name: 'name', label: 'Name', required: true },
         { name: 'designation', label: 'Who they are', hint: 'For example: Bought a flat in Banani' },
+        { name: 'imageUrl', label: 'Photo', kind: 'image', hint: 'Only with the client’s permission.' },
         { name: 'review', label: 'Review', kind: 'textarea', required: true },
         { name: 'rating', label: 'Rating', kind: 'number', hint: '1 to 5, or empty.' },
         { name: 'sortOrder', label: 'Position', kind: 'number', hint: 'Lower numbers come first.' },

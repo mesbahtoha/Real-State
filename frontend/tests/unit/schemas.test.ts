@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sectionSchema, settingsSchema } from '@/schemas/cms.schema';
+import { sectionSchema, seoSchema, settingsSchema } from '@/schemas/cms.schema';
 import { leadSchema, todayInDhaka, visitSchema } from '@/schemas/lead.schema';
 import { propertySchema } from '@/schemas/property.schema';
 
@@ -50,4 +50,10 @@ it('rejects unsafe button links', () => {
   const base = { title: '', subtitle: '', description: '', buttonText: '', sortOrder: '1', isEnabled: true };
   expect(sectionSchema.safeParse({ ...base, buttonUrl: '/contact' }).success).toBe(true);
   for (const buttonUrl of ['javascript:alert(1)', '//evil.example', 'contact']) expect(sectionSchema.safeParse({ ...base, buttonUrl }).success).toBe(false);
+});
+
+it('accepts uploaded images and full addresses, nothing else', () => {
+  const ok = (ogImage: string) => seoSchema.safeParse({ metaTitle: '', metaDescription: '', keywords: '', ogImage }).success;
+  for (const good of ['', '/uploads/a.jpg', '/demo/a.webp', 'https://res.cloudinary.com/x/a.jpg']) expect(ok(good)).toBe(true);
+  for (const bad of ['a.jpg', '//evil.example/a.jpg', '/\\evil.example', 'javascript:alert(1)', 'data:image/png;base64,x']) expect(ok(bad)).toBe(false);
 });

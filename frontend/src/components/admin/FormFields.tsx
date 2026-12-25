@@ -1,6 +1,6 @@
 'use client';
 
-import { useForm, type DefaultValues, type FieldValues, type Path } from 'react-hook-form';
+import { Controller, useForm, type DefaultValues, type FieldValues, type Path } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { ZodType } from 'zod';
 import { toast } from 'sonner';
@@ -8,11 +8,12 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Textarea } from '@/components/ui/Textarea';
 import { apiErrorMessage } from '@/lib/axios';
+import { ImageField } from './ImageField';
 
 export interface FieldSpec {
   name: string;
   label: string;
-  kind?: 'text' | 'textarea' | 'number' | 'url' | 'email' | 'checkbox';
+  kind?: 'text' | 'textarea' | 'number' | 'url' | 'email' | 'checkbox' | 'image';
   hint?: string;
   required?: boolean;
 }
@@ -32,7 +33,7 @@ export function RecordForm({
   onSave: (payload: Record<string, unknown>) => Promise<unknown>;
 }) {
   const defaults = Object.fromEntries(fields.map((f) => [f.name, values[f.name] ?? (f.kind === 'checkbox' ? false : '')]));
-  const { register, handleSubmit, formState } = useForm<FieldValues>({
+  const { register, handleSubmit, formState, control } = useForm<FieldValues>({
     resolver: zodResolver(schema),
     defaultValues: defaults as DefaultValues<FieldValues>,
   });
@@ -56,6 +57,16 @@ export function RecordForm({
           error: formState.errors[f.name]?.message as string | undefined,
           ...register(f.name as Path<FieldValues>),
         };
+        if (f.kind === 'image') {
+          return (
+            <Controller
+              key={f.name}
+              control={control}
+              name={f.name}
+              render={({ field }) => <ImageField label={f.label} hint={f.hint} error={props.error} value={field.value ?? ''} onChange={field.onChange} />}
+            />
+          );
+        }
         if (f.kind === 'textarea') return <Textarea key={f.name} {...props} />;
         if (f.kind === 'checkbox') {
           return (

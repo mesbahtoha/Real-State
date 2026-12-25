@@ -1,12 +1,12 @@
 import { z } from 'zod';
-import { optionalText, optionalUrl, paginationQuery } from '../../utils/validation';
+import { optionalText, optionalImage, paginationQuery } from '../../utils/validation';
 
 // Defaults live only on the create schema: with Zod 4 a partial() schema would still apply them,
 // and a PATCH of one field would silently reset the others.
 const fields = {
   name: z.string().trim().min(2).max(100),
   description: optionalText(2000),
-  imageUrl: optionalUrl(),
+  imageUrl: optionalImage(),
 };
 
 export const createCategorySchema = z.object({

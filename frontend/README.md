@@ -6,7 +6,7 @@ Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS and Three.js. See th
 
 | Path | Contents |
 | --- | --- |
-| `src/app/(public)` | Public pages, rendered on the server and refreshed at most every 60 seconds |
+| `src/app/(public)` | Public pages, rendered on the server and kept for up to 5 minutes, or until an admin changes something |
 | `src/app/admin` | Sign-in page and dashboard, rendered in the browser |
 | `src/components/scene` | The 3D neighbourhood on the homepage and the building on each listing |
 | `src/components/ui` | Buttons, fields, dialogs and other shared parts |
@@ -21,5 +21,8 @@ Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS and Three.js. See th
 - **Environment.** `NEXT_PUBLIC_*` and `API_INTERNAL_URL` are written into the build. Build again after changing them.
 - **3D.** Three.js loads after the page is readable. It stops drawing off screen, stands still for visitors who ask for reduced motion, and drops its ambient movement on slow devices. Without WebGL, the category links and captions remain.
 - **Listings without photos** get a drawing made from their own details, with the right floor lit.
+- **Changes in the admin area** show on the site at once: after each one the browser calls `/api/revalidate`, which drops the kept pages.
+- **Speed.** `npm run dev` compiles each page the first time it is opened. To judge how fast the site really is, run `npm run build` and `npm start`.
+- **Sample photos** in `public/demo` are from [Unsplash](https://unsplash.com/license). Delete the folder once the sample content is gone.
 - **Photos** are made smaller in the browser and sent one at a time, to stay within the 4.5 MB request limit on Vercel.
 - **Colours and type** are set in `tailwind.config.ts` and `src/app/layout.tsx`.

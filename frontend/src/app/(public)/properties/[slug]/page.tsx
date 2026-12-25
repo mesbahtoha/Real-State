@@ -12,11 +12,24 @@ import { buttonClass, ButtonLink } from '@/components/ui/Button';
 import { Badge, Breadcrumb } from '@/components/ui/Feedback';
 import { env } from '@/config/env';
 import { PRICE_TYPE_LABELS, PURPOSE_LABELS } from '@/lib/constants';
-import { getProperty, getSettings, getSimilar } from '@/lib/server-api';
+import { getProperties, getProperty, getSettings, getSimilar } from '@/lib/server-api';
 import { cn, floorLabel, formatArea, formatPrice, formatPriceExact, jsonLd, phoneHref, propertyWhatsAppText } from '@/lib/utils';
 import { TrackView } from './TrackView';
 
 type Props = { params: Promise<{ slug: string }> };
+
+// Kept once built, so links to a listing can load it before the click.
+export const revalidate = 300;
+
+/** The newest listings are built ahead of time, the rest on their first visit. */
+export async function generateStaticParams() {
+  try {
+    return (await getProperties(new URLSearchParams({ limit: '50' }))).data.map(({ slug }) => ({ slug }));
+  } catch {
+    // The API may be out of reach during a build, for example inside Docker.
+    return [];
+  }
+}
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const p = await getProperty((await params).slug);
@@ -35,9 +48,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function PropertyPage({ params }: Props) {
   const { slug } = await params;
-  const p = await getProperty(slug);
+  const [p, settings, similar] = await Promise.all([getProperty(slug), getSettings(), getSimilar(slug)]);
   if (!p) notFound();
-  const [settings, similar] = await Promise.all([getSettings(), getSimilar(slug)]);
 
   const url = `${env.siteUrl}/properties/${p.slug}`;
   const chat = settings.whatsappNumber || settings.phone;
@@ -94,7 +106,7 @@ export default async function PropertyPage({ params }: Props) {
           description: p.shortDescription || undefined,
           url,
           datePosted: p.publishedAt || p.createdAt,
-          image: p.images?.map((i) => i.url),
+          image: p.images?.map((i) => new URL(i.url, env.siteUrl).href),
           address: p.address || undefined,
           offers: exact
             ? {

@@ -17,13 +17,15 @@ export const analyticsService = {
   },
 
   async properties() {
-    const byStatus = await prisma.property.groupBy({ by: ['status'], _count: { _all: true } });
-    const byPurpose = await prisma.property.groupBy({ by: ['purpose'], _count: { _all: true } });
-    const topViewed = await prisma.property.findMany({
-      take: 10,
-      orderBy: { views: { _count: 'desc' } },
-      select: { id: true, propertyId: true, title: true, slug: true, status: true, _count: { select: { views: true, leads: true } } },
-    });
+    const [byStatus, byPurpose, topViewed] = await Promise.all([
+      prisma.property.groupBy({ by: ['status'], _count: { _all: true } }),
+      prisma.property.groupBy({ by: ['purpose'], _count: { _all: true } }),
+      prisma.property.findMany({
+        take: 10,
+        orderBy: { views: { _count: 'desc' } },
+        select: { id: true, propertyId: true, title: true, slug: true, status: true, _count: { select: { views: true, leads: true } } },
+      }),
+    ]);
     return { byStatus, byPurpose, topViewed };
   },
 

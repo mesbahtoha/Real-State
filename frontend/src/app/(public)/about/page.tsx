@@ -4,7 +4,7 @@ import { PageIntro } from '@/components/ui/Feedback';
 import { getSettings, pageMetadata, siteName } from '@/lib/server-api';
 import { formatPhone, phoneHref } from '@/lib/utils';
 
-export const revalidate = 60;
+export const revalidate = 300;
 export const generateMetadata = (): Promise<Metadata> =>
   pageMetadata('about', '/about', { title: 'About us', description: 'Who we are and how we help you buy, rent and lease property.' });
 

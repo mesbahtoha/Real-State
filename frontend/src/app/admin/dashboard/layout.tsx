@@ -1,10 +1,12 @@
 import type { ReactNode } from 'react';
 import { AdminHeader, AdminSidebar } from '@/components/admin/AdminChrome';
 import { AdminGuard } from '@/components/admin/AdminGuard';
+import { NavProgress } from '@/components/layout/NavProgress';
 
 export default function DashboardLayout({ children }: { children: ReactNode }) {
   return (
     <AdminGuard>
+      <NavProgress />
       <AdminHeader />
       <div className="flex items-start">
         <AdminSidebar />

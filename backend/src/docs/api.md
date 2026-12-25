@@ -32,7 +32,7 @@ Auth: `Authorization: Bearer <token>` (login also sets HTTP-only `accessToken` c
 - `PATCH /api/v1/admin/properties/:id/archive`
 - `PATCH /api/v1/admin/properties/:id/status` — Body `{ status }`.
 - Images (multipart `images`, JPEG/PNG/WEBP ≤5MB):
-  - `POST /api/v1/admin/properties/:propertyId/images` — 413 when a file is too large, 503 when storage is not configured, 502 when the provider fails.
+  - `POST /api/v1/admin/properties/:propertyId/images` — 413 when a file is too large, 503 when storage is not configured, 502 when the provider fails. Without Cloudinary the address is a path such as `/uploads/<id>.jpg`.
   - `PATCH /api/v1/admin/properties/:propertyId/images/reorder` — `{ orders: [{ id, sortOrder }] }`
   - `PATCH /api/v1/admin/properties/:propertyId/images/:imageId` — `{ altText?, isPrimary?, sortOrder? }`
   - `DELETE /api/v1/admin/properties/:propertyId/images/:imageId`
@@ -81,7 +81,7 @@ Auth: `Authorization: Bearer <token>` (login also sets HTTP-only `accessToken` c
 - Public: `GET /api/v1/seo/:pageKey`. Admin: `GET /api/v1/admin/seo`, `PATCH /api/v1/admin/seo/:pageKey`.
 
 ## Media (admin)
-- `GET /api/v1/admin/media?type=&page=&limit=`, `POST /api/v1/admin/media/upload` (multipart `files`, requires Cloudinary), `DELETE /api/v1/admin/media/:id`.
+- `GET /api/v1/admin/media?type=&page=&limit=`, `POST /api/v1/admin/media/upload` (multipart `files`), `DELETE /api/v1/admin/media/:id`.
 
 ## Dashboard / analytics / logs (admin)
 - `GET /api/v1/admin/dashboard` — `{ properties:{...}, leads:{...}, visitRequests:{...} }`.

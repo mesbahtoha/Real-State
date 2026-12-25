@@ -1,10 +1,10 @@
 import { z } from 'zod';
-import { optionalNumber, optionalText, optionalUrl } from '../../utils/validation';
+import { optionalNumber, optionalText, optionalImage } from '../../utils/validation';
 
 const fields = {
   name: z.string().trim().min(2).max(100),
   designation: optionalText(200),
-  imageUrl: optionalUrl(),
+  imageUrl: optionalImage(),
   review: z.string().trim().min(3).max(5000),
   rating: optionalNumber(z.number().int().min(1).max(5)),
 };

@@ -5,7 +5,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import Link from 'next/link';
 import { ExternalLink, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { AdminHeading, DataTable, Pager, QueryView } from '@/components/admin/AdminKit';
+import { AdminHeading, DataTable, Pager, QueryView, Thumb } from '@/components/admin/AdminKit';
 import { Button, ButtonLink, buttonClass } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/Dialog';
 import { Input } from '@/components/ui/Input';
@@ -99,15 +99,18 @@ export function PropertiesTable({ initialStatus }: { initialStatus: string }) {
                   header: 'Property',
                   className: 'min-w-64',
                   render: (p) => (
-                    <>
-                      <Link href={`${ROOT}/${p.id}/edit`} className="link">
-                        {p.title}
-                      </Link>
-                      <span className="block text-sm text-ink-soft">
-                        {p.propertyId}
-                        {p.isFeatured && ', featured'}
-                      </span>
-                    </>
+                    <div className="flex items-start gap-3">
+                      <Thumb src={p.images?.[0]?.url} />
+                      <div>
+                        <Link href={`${ROOT}/${p.id}/edit`} className="link">
+                          {p.title}
+                        </Link>
+                        <span className="block text-sm text-ink-soft">
+                          {p.propertyId}
+                          {p.isFeatured && ', featured'}
+                        </span>
+                      </div>
+                    </div>
                   ),
                 },
                 {

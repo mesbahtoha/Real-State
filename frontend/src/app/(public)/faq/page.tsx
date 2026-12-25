@@ -5,7 +5,7 @@ import { EmptyState, PageIntro } from '@/components/ui/Feedback';
 import { getFaqs, pageMetadata } from '@/lib/server-api';
 import { jsonLd } from '@/lib/utils';
 
-export const revalidate = 60;
+export const revalidate = 300;
 export const generateMetadata = (): Promise<Metadata> =>
   pageMetadata('faq', '/faq', { title: 'Common questions', description: 'Answers about listings, visits and prices.' });
 

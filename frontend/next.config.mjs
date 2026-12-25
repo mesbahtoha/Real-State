@@ -17,6 +17,8 @@ const nextConfig = {
     // Uploads live on Cloudinary. Other hosts are shown without optimisation (see SmartImage).
     remotePatterns: [{ protocol: 'https', hostname: 'res.cloudinary.com' }],
   },
+  // Going back to a filtered list shows it at once instead of asking the server again.
+  experimental: { staleTimes: { dynamic: 30 } },
   async headers() {
     return [
       { source: '/:path*', headers: securityHeaders },
@@ -25,7 +27,11 @@ const nextConfig = {
   },
   // Admin requests go through this domain so the session cookie is always first-party.
   async rewrites() {
-    return [{ source: '/api/v1/:path*', destination: `${apiUrl}/:path*` }];
+    return [
+      { source: '/api/v1/:path*', destination: `${apiUrl}/:path*` },
+      // Photos the API keeps itself when Cloudinary is not set up.
+      { source: '/uploads/:path*', destination: `${apiUrl.replace(/\/api\/v1$/, '')}/uploads/:path*` },
+    ];
   },
 };
 

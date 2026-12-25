@@ -5,7 +5,7 @@ import { EmptyState, PageIntro } from '@/components/ui/Feedback';
 import { getCategories } from '@/lib/server-api';
 import { plural } from '@/lib/utils';
 
-export const revalidate = 60;
+export const revalidate = 300;
 export const metadata: Metadata = {
   title: 'Categories',
   description: 'Browse residential, commercial, luxury and land listings.',
@@ -22,7 +22,7 @@ export default async function CategoriesPage() {
           <ul className="border-t border-line">
             {categories.map((c) => (
               <li key={c.id} className="border-b border-line">
-                <Link href={`/categories/${c.slug}`} className="group flex items-center gap-6 py-6">
+                <Link href={`/categories/${c.slug}`} prefetch className="group flex items-center gap-6 py-6">
                   {c.imageUrl && (
                     <span className="relative hidden h-24 w-36 shrink-0 overflow-hidden rounded-md bg-mist-deep sm:block">
                       <SmartImage src={c.imageUrl} alt="" fill sizes="144px" className="object-cover" />

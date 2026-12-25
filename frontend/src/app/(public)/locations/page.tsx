@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { EmptyState, PageIntro } from '@/components/ui/Feedback';
 import { getLocationTree } from '@/lib/server-api';
 
-export const revalidate = 60;
+export const revalidate = 300;
 export const metadata: Metadata = {
   title: 'Locations',
   description: 'Browse properties by division and district across Bangladesh.',

@@ -1,4 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
+import type { Locator } from '@playwright/test';
 import { expect, SESSION, test } from './fixtures';
 
 const ROOT = '/admin/dashboard';
@@ -189,14 +190,91 @@ test.describe('signed in', () => {
   });
 });
 
+test.describe('photos', () => {
+  test.use({ storageState: SESSION });
+  const PHOTO = ['public/demo/living-1.webp', 'public/demo/bed-2.webp', 'public/og.jpg'];
+  const loaded = (image: Locator) => expect.poll(() => image.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth)).toBeGreaterThan(0);
+
+  test('can be chosen for a new listing, seen by visitors, added to and removed', async ({ page }) => {
+    const title = unique('Test gallery flat');
+    await page.goto(`${ROOT}/properties/new`);
+    await page.getByLabel('Title').first().fill(title);
+    await page.getByLabel('Category').selectOption({ label: 'Residential' });
+    await page.getByLabel('Type').first().selectOption({ label: 'Apartment' });
+    await page.getByLabel('Status').selectOption('PUBLISHED');
+    await page.getByLabel('Add photos').setInputFiles(PHOTO);
+    const chosen = page.getByRole('list', { name: 'Photos to upload' });
+    await expect(chosen.getByRole('listitem')).toHaveCount(3);
+    await loaded(chosen.getByRole('img').first());
+    await chosen.getByRole('button', { name: 'Remove photo 3' }).click();
+    await chosen.getByRole('button', { name: 'Use photo 2 as cover' }).click();
+    await expect(chosen.getByRole('listitem').first()).toContainText('Cover');
+    await expect(chosen.getByRole('img').first()).toHaveAttribute('alt', /bed-2/);
+    await page.getByRole('button', { name: 'Add property' }).click();
+    await expect(page.getByText('Added property')).toBeVisible();
+
+    await page.getByLabel('Search properties').fill(title);
+    const row = page.getByRole('row', { name: new RegExp(title) });
+    const href = await row.getByRole('link', { name: `View ${title} on the site` }).getAttribute('href');
+    const visitor = await page.context().newPage();
+    await visitor.goto(href!);
+    await loaded(visitor.getByRole('img', { name: `${title}, photo 1 of 2` }));
+
+    await row.getByRole('link', { name: title, exact: true }).click();
+    await page.getByLabel('Add photos').setInputFiles(PHOTO[2]);
+    await expect(page.getByText('Added 1 photo')).toBeVisible();
+    await loaded(page.getByRole('img', { name: 'Photo 3' }));
+    // The kept copy of the public page is dropped as soon as the admin changes something.
+    await visitor.reload();
+    await expect(visitor.getByRole('img', { name: `${title}, photo 1 of 3` })).toBeVisible();
+    await visitor.close();
+
+    await page.goto(`${ROOT}/properties`);
+    await page.getByLabel('Search properties').fill(title);
+    await page.getByRole('button', { name: `Delete ${title}` }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Delete property' }).click();
+    await expect(page.getByText('No properties match.')).toBeVisible();
+  });
+
+  test('can be uploaded on a form or picked from Media', async ({ page }) => {
+    const name = unique('Test');
+    await page.goto(`${ROOT}/categories`);
+    await page.getByRole('button', { name: 'Add category' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel('Name').fill(name);
+    await dialog.getByLabel('Upload photo').setInputFiles(PHOTO[0]);
+    await loaded(dialog.getByRole('img', { name: 'Current photo' }));
+    await dialog.getByRole('button', { name: 'Remove photo' }).click();
+    await dialog.getByRole('button', { name: 'Choose from Media' }).click();
+    await dialog.getByRole('button', { name: /^Use .*living-1/ }).first().click();
+    await loaded(dialog.getByRole('img', { name: 'Current photo' }));
+    await dialog.getByRole('button', { name: 'Add category' }).click();
+    await expect(page.getByText('Added category')).toBeVisible();
+
+    const visitor = await page.context().newPage();
+    await visitor.goto('/categories');
+    await loaded(visitor.getByRole('link', { name: new RegExp(name) }).locator('img'));
+    await visitor.close();
+    await page.getByRole('button', { name: `Delete ${name}` }).click();
+    await dialog.getByRole('button', { name: 'Delete category' }).click();
+    await expect(page.getByRole('button', { name: `Delete ${name}` })).toHaveCount(0);
+  });
+});
+
+test('only a signed-in admin can refresh the site', async ({ request }) => {
+  expect((await request.post('/api/revalidate')).status()).toBe(401);
+});
+
 test.describe('photo uploads', () => {
   test.use({ allowedErrors: [/503/], storageState: SESSION });
   test('a failed upload keeps the listing and says so', async ({ page }) => {
     const title = unique('Test photo flat');
+    await page.route('**/admin/properties/*/images', (route) => route.fulfill({ status: 503, json: { success: false, message: 'Image storage is down' } }));
     await page.goto(`${ROOT}/properties/new`);
     await page.getByLabel('Title').first().fill(title);
-    await page.getByLabel('Category').selectOption({ index: 1 });
-    await page.getByLabel('Type').first().selectOption({ index: 1 });
+    // By name: the first in the list may belong to a test running next to this one.
+    await page.getByLabel('Category').selectOption({ label: 'Residential' });
+    await page.getByLabel('Type').first().selectOption({ label: 'Apartment' });
     await page.getByLabel('Add photos').setInputFiles('public/og.jpg');
     await page.getByRole('button', { name: 'Add property' }).click();
     await expect(page.getByText(/Saved the property, but 1 photo did not upload/)).toBeVisible();

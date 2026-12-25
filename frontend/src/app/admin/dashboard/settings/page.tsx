@@ -13,7 +13,7 @@ export default function SettingsAdminPage() {
   const query = useQuery({ queryKey: ['admin-settings'], queryFn: settingsService.get });
   return (
     <>
-      <AdminHeading title="Settings" description="Your name and contact details, used across the site. Changes appear within a minute." />
+      <AdminHeading title="Settings" description="Your name and contact details, used across the site. Changes appear right away." />
       <QueryView query={query}>
         {(settings) => (
           <Panel className="max-w-2xl">
@@ -30,8 +30,8 @@ export default function SettingsAdminPage() {
                 { name: 'email', label: 'Email', kind: 'email' },
                 { name: 'address', label: 'Office address', kind: 'textarea' },
                 { name: 'openingHours', label: 'Opening hours' },
-                { name: 'logoUrl', label: 'Logo address', kind: 'url', hint: 'Upload it in Media, then copy its address here.' },
-                { name: 'faviconUrl', label: 'Browser icon address', kind: 'url' },
+                { name: 'logoUrl', label: 'Logo', kind: 'image', hint: 'A square image works best.' },
+                { name: 'faviconUrl', label: 'Browser icon', kind: 'image', hint: 'The small picture on the browser tab.' },
               ]}
               onSave={async (payload) => {
                 await settingsService.update(payload);

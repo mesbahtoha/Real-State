@@ -1,9 +1,13 @@
+import path from 'node:path';
 import dotenv from 'dotenv';
 
 dotenv.config({ quiet: true } as dotenv.DotenvConfigOptions);
 
 const nodeEnv = process.env.NODE_ENV ?? 'development';
 const isProduction = nodeEnv === 'production';
+/** Vercel runs many short-lived copies: nothing kept in memory or on disk is shared or lasts. */
+const isServerless = Boolean(process.env.VERCEL);
+const isTest = nodeEnv === 'test';
 
 /** Development gets a fallback; production refuses to start without a real value. */
 function requireEnv(key: string, devFallback: string): string {
@@ -29,13 +33,17 @@ requireEnv('DATABASE_URL', 'postgresql://postgres:postgres@localhost:5432/real_e
 export const env = {
   nodeEnv,
   isProduction,
-  isTest: nodeEnv === 'test',
+  isTest,
   port: intEnv('PORT', 5000),
   jwtSecret,
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '1d',
   /** Number of reverse proxies in front of the API. Needed for correct client IPs. */
   trustProxy: intEnv('TRUST_PROXY', 1),
   rateLimitMax: intEnv('RATE_LIMIT_MAX', 2000),
+  /** How long public answers and signed-in admins are remembered in memory. 0 turns it off. */
+  cacheSeconds: intEnv('CACHE_SECONDS', isServerless || isTest ? 0 : 60),
+  /** Where photos are kept when Cloudinary is not set up. Empty means uploads are off. */
+  uploadDir: process.env.UPLOAD_DIR ? path.resolve(process.env.UPLOAD_DIR) : isServerless || isTest ? '' : path.resolve('uploads'),
   frontendOrigins: (process.env.FRONTEND_URL || 'http://localhost:3000')
     .split(',')
     .map((s) => s.trim().replace(/\/+$/, ''))

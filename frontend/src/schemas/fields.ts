@@ -6,6 +6,9 @@ const blankToNull = (v: unknown) => (v === undefined || (typeof v === 'string' &
 export const blankableText = (max: number) => z.preprocess(blankToNull, z.string().trim().max(max, `Keep this under ${max} characters`).nullable());
 export const blankableUrl = () =>
   z.preprocess(blankToNull, z.url({ protocol: /^https?$/, message: 'Enter a full address starting with https://' }).nullable());
+/** A photo: one uploaded here (/uploads/photo.jpg) or a full address. */
+export const blankableImage = () =>
+  z.preprocess(blankToNull, z.string().trim().max(2000).regex(/^(\/(?![/\\])|https?:\/\/)\S+$/, 'Upload an image, or choose one from Media').nullable());
 export const blankableEmail = () => z.preprocess(blankToNull, z.email('Enter a valid email address').nullable());
 export const blankableNumber = (schema: z.ZodNumber = z.number()) =>
   z.preprocess((v) => {

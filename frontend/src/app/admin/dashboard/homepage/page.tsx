@@ -33,7 +33,7 @@ export default function HomepageAdminPage() {
   const query = useQuery({ queryKey: ['admin-homepage'], queryFn: homepageService.adminList });
   return (
     <>
-      <AdminHeading title="Homepage" description="Choose which sections appear, in what order, and what they say. Sections with nothing to show stay hidden. Changes reach the site within a minute." />
+      <AdminHeading title="Homepage" description="Choose which sections appear, in what order, and what they say. Sections with nothing to show stay hidden. Changes appear right away." />
       <QueryView query={query}>
         {(rows) => (
           <DataTable

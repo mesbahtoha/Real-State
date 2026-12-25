@@ -47,11 +47,25 @@
   .link {
     @apply font-medium text-pond underline decoration-pond/35 underline-offset-4 hover:decoration-pond;
   }
+  /* Waits a moment first, so pages that are already loaded open without a flash. */
+  .nav-progress {
+    @apply fixed inset-x-0 top-0 z-50 h-[3px] origin-left bg-flame;
+    animation: nav-progress 8s cubic-bezier(0.1, 0.7, 0.2, 1) 120ms both;
+  }
   .no-scrollbar {
     scrollbar-width: none;
   }
   .no-scrollbar::-webkit-scrollbar {
     display: none;
+  }
+}
+
+@keyframes nav-progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(0.95);
   }
 }
 

@@ -4,6 +4,7 @@ import type { UseQueryResult } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/Button';
 import { ErrorState, Skeleton } from '@/components/ui/Feedback';
+import { SmartImage } from '@/components/ui/SmartImage';
 import { apiErrorMessage } from '@/lib/axios';
 import { cn } from '@/lib/utils';
 import type { PaginationMeta } from '@/types/api';
@@ -42,6 +43,11 @@ export function QueryView<T>({ query, children }: { query: UseQueryResult<T>; ch
       ))}
     </div>
   );
+}
+
+/** A small picture for table rows. The row's text says what it is, so it needs no description. */
+export function Thumb({ src }: { src?: string | null }) {
+  return <span className="relative block h-12 w-16 shrink-0 overflow-hidden rounded bg-mist-deep">{src && <SmartImage src={src} alt="" fill sizes="64px" className="object-cover" />}</span>;
 }
 
 export interface Column<T> {

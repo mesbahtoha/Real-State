@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { api, as, createAdmin, createTaxonomy, prisma, resetDb, V1 } from './helpers';
 
 let admin: ReturnType<typeof as>;
@@ -160,4 +160,12 @@ describe('logs, media and analytics', () => {
   it('serves every analytics report', async () => {
     for (const r of ['overview', 'properties', 'leads', 'views']) await admin.get(`/analytics/${r}`).expect(200);
   });
+});
+
+it('explains a delete the database itself refuses', async () => {
+  // Simulates a listing that is added between the check and the delete.
+  const count = vi.spyOn(prisma.property, 'count').mockResolvedValueOnce(0 as never);
+  const res = await admin.delete(`/categories/${tax.category.id}`).expect(400);
+  expect(res.body.message).toMatch(/still in use|Related record/);
+  count.mockRestore();
 });

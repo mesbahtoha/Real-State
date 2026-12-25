@@ -5,7 +5,7 @@ import { PageIntro } from '@/components/ui/Feedback';
 import { getSettings, getSocialLinks, pageMetadata } from '@/lib/server-api';
 import { formatPhone, phoneHref } from '@/lib/utils';
 
-export const revalidate = 60;
+export const revalidate = 300;
 export const generateMetadata = (): Promise<Metadata> =>
   pageMetadata('contact', '/contact', { title: 'Contact', description: 'Call, message or write to us about a property.' });
 

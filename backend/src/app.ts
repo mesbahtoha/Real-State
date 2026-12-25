@@ -37,6 +37,11 @@ export function createApp() {
     });
   });
 
+  if (env.uploadDir) {
+    // File names are random and never reused, so browsers may keep them.
+    app.use('/uploads', express.static(env.uploadDir, { index: false, immutable: true, maxAge: '365d' }));
+  }
+
   app.use(generalLimiter);
   app.use('/api/v1', routes);
 

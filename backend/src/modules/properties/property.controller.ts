@@ -3,7 +3,7 @@ import { asyncHandler } from '../../utils/asyncHandler';
 import { AppError } from '../../utils/AppError';
 import { success, paginated } from '../../utils/response';
 import { propertyService } from './property.service';
-import { uploadImages as storeImages } from '../../utils/cloudinary';
+import { uploadImages as storeImages } from '../../utils/storage';
 import { listLimitQuery } from './property.validation';
 
 // public
@@ -68,7 +68,7 @@ export const uploadImages = asyncHandler(async (req: Request, res: Response) => 
   const files = (req.files as Express.Multer.File[]) ?? [];
   if (!files.length) throw AppError.badRequest('Choose at least one image to upload');
   // Fail before storing anything if the listing does not exist.
-  await propertyService.getAdminById(req.params.propertyId);
+  await propertyService.assertExists(req.params.propertyId);
   const altText = typeof req.body?.altText === 'string' ? req.body.altText.slice(0, 300) : undefined;
   const stored = await storeImages(files, 'real-estate/properties');
   const images = await propertyService.addImages(

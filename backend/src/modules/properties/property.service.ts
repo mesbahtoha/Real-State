@@ -3,7 +3,7 @@ import { Prisma, PropertyStatus } from '@prisma/client';
 import { prisma } from '../../config/database';
 import { PUBLIC_PROPERTY_STATUSES } from '../../config/constants';
 import { AppError } from '../../utils/AppError';
-import { deleteFromCloudinary } from '../../utils/cloudinary';
+import { deleteImageFile } from '../../utils/storage';
 import { getPagination } from '../../utils/pagination';
 import { uniqueSlug } from '../../utils/slug';
 import { logActivity } from '../../utils/activity';
@@ -234,13 +234,16 @@ export const propertyService = {
   },
 
   async create({ amenityIds: _ids, ...input }: CreatePropertyInput, adminId?: string) {
-    const amenityIds = await assertReferences({ ...input, amenityIds: _ids });
-    const slug = await uniqueSlug(input.title, async (s) => !!(await prisma.property.findUnique({ where: { slug: s } })));
+    const [amenityIds, slug, propertyId] = await Promise.all([
+      assertReferences({ ...input, amenityIds: _ids }),
+      uniqueSlug(input.title, async (s) => !!(await prisma.property.findUnique({ where: { slug: s } }))),
+      generatePropertyId(),
+    ]);
     const created = await prisma.property.create({
       data: {
         ...input,
         slug,
-        propertyId: await generatePropertyId(),
+        propertyId,
         publishedAt: input.status === 'PUBLISHED' ? new Date() : undefined,
         amenities: { create: amenityIds.map((amenityId) => ({ amenityId })) },
       },
@@ -251,9 +254,13 @@ export const propertyService = {
   },
 
   async update(id: string, { amenityIds: _ids, ...input }: UpdatePropertyInput, adminId?: string) {
-    const existing = await prisma.property.findUnique({ where: { id } });
+    const [existing, amenityIds] = await Promise.all([
+      prisma.property.findUnique({ where: { id } }),
+      // Awaited together, but a missing listing is reported before a bad reference.
+      assertReferences({ ...input, amenityIds: _ids }).catch((e: Error) => e),
+    ]);
     if (!existing) throw AppError.notFound('Property not found');
-    const amenityIds = await assertReferences({ ...input, amenityIds: _ids });
+    if (amenityIds instanceof Error) throw amenityIds;
 
     const floor = input.floorNumber === undefined ? existing.floorNumber : input.floorNumber;
     const floors = input.totalFloors === undefined ? existing.totalFloors : input.totalFloors;
@@ -286,7 +293,7 @@ export const propertyService = {
     const existing = await prisma.property.findUnique({ where: { id }, include: { images: true } });
     if (!existing) throw AppError.notFound('Property not found');
     await prisma.property.delete({ where: { id } });
-    await Promise.all(existing.images.map((img) => deleteFromCloudinary(img.publicId)));
+    await Promise.all(existing.images.map((img) => deleteImageFile(img.publicId)));
     await logActivity({ adminId, action: 'DELETE', entity: 'Property', entityId: id, description: `Property deleted: ${existing.title}` });
   },
 
@@ -303,6 +310,10 @@ export const propertyService = {
   },
 
   // ---------- images ----------
+  async assertExists(id: string) {
+    if (!(await prisma.property.count({ where: { id } }))) throw AppError.notFound('Property not found');
+  },
+
   async addImages(propertyId: string, files: Array<{ url: string; publicId?: string; altText?: string }>, adminId?: string) {
     const existing = await prisma.property.findUnique({ where: { id: propertyId }, include: { images: true } });
     if (!existing) throw AppError.notFound('Property not found');
@@ -341,7 +352,7 @@ export const propertyService = {
       const next = await prisma.propertyImage.findFirst({ where: { propertyId }, orderBy: imageOrder });
       if (next) await prisma.propertyImage.update({ where: { id: next.id }, data: { isPrimary: true } });
     }
-    await deleteFromCloudinary(img.publicId);
+    await deleteImageFile(img.publicId);
   },
 
   async reorderImages(propertyId: string, orders: Array<{ id: string; sortOrder: number }>) {

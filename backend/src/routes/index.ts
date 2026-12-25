@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { authenticateAdmin } from '../middlewares/auth.middleware';
+import { cachePublic, clearPublicOnChange } from '../utils/memoryCache';
 import { authorizeRoles } from '../middlewares/role.middleware';
 
 import authRoutes from '../modules/auth/auth.routes';
@@ -28,24 +29,25 @@ const router = Router();
 
 // ---------- public ----------
 router.use('/auth', authRoutes);
-router.use('/properties', propertyPublicRoutes);
-router.use('/categories', categoryPublicRoutes);
-router.use('/property-types', propertyTypePublicRoutes);
-router.use('/amenities', amenityPublicRoutes);
-router.use('/locations', locationPublicRoutes);
+router.use('/properties', cachePublic, propertyPublicRoutes);
+router.use('/categories', cachePublic, categoryPublicRoutes);
+router.use('/property-types', cachePublic, propertyTypePublicRoutes);
+router.use('/amenities', cachePublic, amenityPublicRoutes);
+router.use('/locations', cachePublic, locationPublicRoutes);
 router.use('/leads', leadPublicRoutes);
 router.use('/visit-requests', visitPublicRoutes);
-router.use('/homepage', homepagePublicRoutes);
-router.use('/settings', settingsPublicRoutes);
-router.use('/testimonials', testimonialPublicRoutes);
-router.use('/faqs', faqPublicRoutes);
-router.use('/social-links', socialPublicRouter);
-router.use('/seo', seoPublicRoutes);
+router.use('/homepage', cachePublic, homepagePublicRoutes);
+router.use('/settings', cachePublic, settingsPublicRoutes);
+router.use('/testimonials', cachePublic, testimonialPublicRoutes);
+router.use('/faqs', cachePublic, faqPublicRoutes);
+router.use('/social-links', cachePublic, socialPublicRouter);
+router.use('/seo', cachePublic, seoPublicRoutes);
 
 // ---------- admin (protected) ----------
 const adminRouter = Router();
 adminRouter.use(authenticateAdmin);
 adminRouter.use(authorizeRoles('SUPER_ADMIN', 'ADMIN', 'EDITOR'));
+adminRouter.use(clearPublicOnChange);
 
 adminRouter.use('/', adminCoreRoutes); // /dashboard, /admins (extra guard below for /admins)
 adminRouter.use('/properties', adminPropertyRoutes);

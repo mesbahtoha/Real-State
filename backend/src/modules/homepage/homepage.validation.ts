@@ -1,11 +1,11 @@
 import { z } from 'zod';
-import { optionalText, optionalUrl } from '../../utils/validation';
+import { optionalText, optionalImage } from '../../utils/validation';
 
 export const updateSectionSchema = z.object({
   title: optionalText(300),
   subtitle: optionalText(500),
   description: optionalText(5000),
-  imageUrl: optionalUrl(),
+  imageUrl: optionalImage(),
   buttonText: optionalText(100),
   // A path on this site or a full web address. Anything else (javascript:, data:) is rejected.
   buttonUrl: z.preprocess(

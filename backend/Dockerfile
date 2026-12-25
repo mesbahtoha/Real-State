@@ -17,6 +17,8 @@ COPY --from=build --chown=node:node /app/prisma ./prisma
 # The seed scripts share helpers with the API source.
 COPY --from=build --chown=node:node /app/src ./src
 COPY --from=build --chown=node:node /app/package.json ./
+# A new volume mounted here takes over this owner, so the API may write to it.
+RUN mkdir uploads && chown node:node uploads
 USER node
 EXPOSE 5000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||5000)+'/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { Star, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -8,10 +9,12 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { Panel } from '@/components/admin/AdminKit';
 import { ImageManager } from '@/components/admin/ImageManager';
+import { PhotoDrop } from '@/components/admin/PhotoDrop';
 import { LocationPicker } from '@/components/admin/LocationPicker';
 import { Button, ButtonLink } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
+import { SmartImage } from '@/components/ui/SmartImage';
 import { Textarea } from '@/components/ui/Textarea';
 import { apiErrorMessage } from '@/lib/axios';
 import { PRICE_TYPE_LABELS, PURPOSE_LABELS, STATUS_LABELS, toOptions } from '@/lib/constants';
@@ -53,7 +56,8 @@ export function PropertyForm({ property }: { property?: Property }) {
   const router = useRouter();
   const qc = useQueryClient();
   const [images, setImages] = useState(property?.images ?? []);
-  const [files, setFiles] = useState<File[]>([]);
+  /** Photos chosen before a new listing exists. They are sent right after it is saved. */
+  const [waiting, setWaiting] = useState<Array<{ file: File; preview: string }>>([]);
   const [progress, setProgress] = useState<string | null>(null);
   const categories = useQuery({ queryKey: ['admin-categories'], queryFn: categoryService.adminList });
   const types = useQuery({ queryKey: ['admin-property-types'], queryFn: propertyTypeService.adminList });
@@ -64,7 +68,7 @@ export function PropertyForm({ property }: { property?: Property }) {
     defaultValues: toForm(property),
   });
   const { errors, isSubmitting, isDirty, isSubmitSuccessful } = formState;
-  const unsaved = (isDirty || files.length > 0) && !isSubmitSuccessful;
+  const unsaved = (isDirty || waiting.length > 0) && !isSubmitSuccessful;
 
   useEffect(() => {
     if (!unsaved) return;
@@ -72,6 +76,25 @@ export function PropertyForm({ property }: { property?: Property }) {
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
   }, [unsaved]);
+
+  /** On a saved listing photos are stored as soon as they are chosen. */
+  const addNow = async (files: File[]) => {
+    if (!property) return;
+    let sent = 0;
+    try {
+      for (const file of files) {
+        setProgress(`Uploading photo ${sent + 1} of ${files.length}`);
+        setImages(await propertyService.uploadImages(property.id, [await prepareImage(file)]));
+        sent++;
+      }
+      toast.success(`Added ${plural(sent, 'photo')}`);
+    } catch (e) {
+      toast.error(`${sent ? `Added ${sent} of ${files.length}. ` : ''}${apiErrorMessage(e)}`);
+    } finally {
+      setProgress(null);
+      void qc.invalidateQueries({ queryKey: ['admin-properties'] });
+    }
+  };
 
   const save = async (payload: PropertyPayload) => {
     let saved: Property;
@@ -84,18 +107,18 @@ export function PropertyForm({ property }: { property?: Property }) {
     }
     let sent = 0;
     try {
-      for (const file of files) {
-        setProgress(`Uploading photo ${sent + 1} of ${files.length}`);
+      for (const { file } of waiting) {
+        setProgress(`Uploading photo ${sent + 1} of ${waiting.length}`);
         await propertyService.uploadImages(saved.id, [await prepareImage(file)]);
         sent++;
       }
       toast.success(property ? 'Saved changes' : 'Added property');
     } catch (e) {
       // The listing itself is safe; say which part is missing and stay where photos can be added again.
-      toast.error(`Saved the property, but ${plural(files.length - sent, 'photo')} did not upload. ${apiErrorMessage(e)}`);
+      toast.error(`Saved the property, but ${plural(waiting.length - sent, 'photo')} did not upload. ${apiErrorMessage(e)}`);
     }
     await Promise.all(['admin-properties', 'dashboard'].map((k) => qc.invalidateQueries({ queryKey: [k] })));
-    router.push(sent < files.length && !property ? `${LIST}/${saved.id}/edit` : LIST);
+    router.push(sent < waiting.length && !property ? `${LIST}/${saved.id}/edit` : LIST);
   };
 
   const [price, priceType] = useWatch({ control, name: ['price', 'priceType'] });
@@ -117,6 +140,50 @@ export function PropertyForm({ property }: { property?: Property }) {
       className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]"
     >
       <div className="min-w-0 space-y-6">
+        <Panel title="Photos" description={property ? 'Photos are saved as soon as you add them.' : 'The first photo is the cover. They upload when you save.'}>
+          <div className="space-y-4">
+            {property && <ImageManager propertyId={property.id} images={images} onChange={setImages} />}
+            {!!waiting.length && (
+              <ul aria-label="Photos to upload" className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                {waiting.map((w, i) => (
+                  <li key={w.preview} className="overflow-hidden rounded-md border border-line">
+                    <div className="relative aspect-[4/3] bg-mist-deep">
+                      <SmartImage src={w.preview} alt={`Photo ${i + 1}: ${w.file.name}`} fill className="object-cover" />
+                      {i === 0 && <span className="absolute left-2 top-2 rounded bg-sun px-2 py-0.5 text-sm font-semibold">Cover</span>}
+                    </div>
+                    <div className="flex justify-between">
+                      <Button variant="ghost" size="sm" className="px-2.5" aria-label={`Use photo ${i + 1} as cover`} title="Use as cover" disabled={i === 0 || isSubmitting} onClick={() => setWaiting([w, ...waiting.filter((x) => x !== w)])}>
+                        <Star className="h-4 w-4" aria-hidden="true" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="px-2.5 text-flame"
+                        aria-label={`Remove photo ${i + 1}`}
+                        title="Remove"
+                        disabled={isSubmitting}
+                        onClick={() => {
+                          URL.revokeObjectURL(w.preview);
+                          setWaiting(waiting.filter((x) => x !== w));
+                        }}
+                      >
+                        <X className="h-4 w-4" aria-hidden="true" />
+                      </Button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <PhotoDrop
+              label="Add photos"
+              hint="Click to choose, or drop them here. JPEG, PNG or WebP; large photos are made smaller for you."
+              busy={progress}
+              onFiles={(files) => (property ? void addNow(files) : setWaiting([...waiting, ...files.map((file) => ({ file, preview: URL.createObjectURL(file) }))]))}
+            />
+            <Input label="Video address" inputMode="url" placeholder="https://" error={errors.videoUrl?.message} {...register('videoUrl')} />
+          </div>
+        </Panel>
+
         <Panel title="Basics">
           <div className="space-y-4">
             <Input label="Title" required error={errors.title?.message} placeholder="3-bedroom flat near Banani lake" {...register('title')} />
@@ -159,27 +226,6 @@ export function PropertyForm({ property }: { property?: Property }) {
               {number('latitude', 'Latitude', 'For the map link')}
               {number('longitude', 'Longitude')}
             </div>
-          </div>
-        </Panel>
-
-        <Panel title="Photos and video" description="JPEG, PNG or WebP. Large photos are made smaller for you.">
-          <div className="space-y-4">
-            {property && <ImageManager propertyId={property.id} images={images} onChange={setImages} />}
-            <div>
-              <label htmlFor="photos" className="mb-1.5 block text-sm font-semibold">
-                Add photos
-              </label>
-              <input
-                id="photos"
-                type="file"
-                multiple
-                accept="image/jpeg,image/png,image/webp"
-                onChange={(e) => setFiles(Array.from(e.target.files ?? []))}
-                className="block w-full text-ink-soft file:mr-4 file:h-11 file:cursor-pointer file:rounded-md file:border-0 file:bg-pond-light file:px-5 file:font-semibold file:text-ink"
-              />
-              {!!files.length && <p className="mt-1.5 text-sm text-ink-soft">{plural(files.length, 'photo')} will upload when you save.</p>}
-            </div>
-            <Input label="Video address" inputMode="url" placeholder="https://" error={errors.videoUrl?.message} {...register('videoUrl')} />
           </div>
         </Panel>
 

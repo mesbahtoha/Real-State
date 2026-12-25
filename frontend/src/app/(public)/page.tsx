@@ -7,6 +7,7 @@ import { NeighborhoodScene } from '@/components/scene/NeighborhoodScene';
 import { HeroSearch } from '@/components/search/HeroSearch';
 import { ButtonLink } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/Feedback';
+import { SmartImage } from '@/components/ui/SmartImage';
 import { env } from '@/config/env';
 import {
   getCategories, getFaqs, getFeatured, getHomepage, getLatest, getLocationTree, getPropertyTypes, getTestimonials, pageMetadata, siteName,
@@ -15,7 +16,7 @@ import { jsonLd, plural, safeHref } from '@/lib/utils';
 import type { HomepageSection } from '@/types/homepage';
 import type { Property } from '@/types/property';
 
-export const revalidate = 60;
+export const revalidate = 300;
 
 export const generateMetadata = (): Promise<Metadata> =>
   pageMetadata('home', '/', {
@@ -80,7 +81,7 @@ export default async function HomePage() {
           <ul className="border-t border-ink/20">
             {categories.map((c) => (
               <li key={c.id} className="border-b border-ink/20">
-                <Link href={`/categories/${c.slug}`} className="group -mx-4 grid items-baseline gap-x-8 gap-y-1 rounded-md px-4 py-5 hover:bg-sun sm:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_auto]">
+                <Link href={`/categories/${c.slug}`} prefetch className="group -mx-4 grid items-baseline gap-x-8 gap-y-1 rounded-md px-4 py-5 hover:bg-sun sm:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_auto]">
                   <span className="display text-3xl sm:text-4xl">{c.name}</span>
                   <span className="text-ink-soft group-hover:text-ink">{c.description}</span>
                   <span className="font-semibold">{plural(c._count?.properties ?? 0, 'property', 'properties')}</span>
@@ -147,9 +148,12 @@ export default async function HomePage() {
               <figure key={t.id} className="border-l-4 border-sun pl-5">
                 {!!t.rating && <p className="mb-2 text-sm font-semibold text-ink-soft">Rated {t.rating} out of 5</p>}
                 <blockquote className="text-lg leading-relaxed">{t.review}</blockquote>
-                <figcaption className="mt-4">
-                  <span className="font-semibold">{t.name}</span>
-                  {t.designation && <span className="block text-ink-soft">{t.designation}</span>}
+                <figcaption className="mt-4 flex items-center gap-3">
+                  {t.imageUrl && <SmartImage src={t.imageUrl} alt="" width={48} height={48} className="h-12 w-12 shrink-0 rounded-full object-cover" />}
+                  <span>
+                    <span className="font-semibold">{t.name}</span>
+                    {t.designation && <span className="block text-ink-soft">{t.designation}</span>}
+                  </span>
                 </figcaption>
               </figure>
             ))}

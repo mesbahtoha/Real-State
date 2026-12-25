@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { optionalId, optionalNumber, optionalText, optionalUrl, paginationQuery } from '../../utils/validation';
+import { optionalId, optionalNumber, optionalImage, optionalText, optionalUrl, paginationQuery } from '../../utils/validation';
 
 const purpose = z.enum(['SALE', 'RENT', 'LEASE']);
 const status = z.enum(['DRAFT', 'PUBLISHED', 'SOLD', 'RENTED', 'ARCHIVED']);
@@ -31,7 +31,7 @@ const fields = {
   videoUrl: optionalUrl(),
   seoTitle: optionalText(200),
   seoDescription: optionalText(500),
-  seoImage: optionalUrl(),
+  seoImage: optionalImage(),
 };
 
 const floorsMakeSense = (v: { floorNumber?: number | null; totalFloors?: number | null }) =>

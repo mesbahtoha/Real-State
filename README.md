@@ -20,7 +20,7 @@ cp .env.example .env          # set DATABASE_URL, JWT_SECRET and ADMIN_PASSWORD
 npm install
 npm run prisma:deploy         # create the tables
 npm run prisma:seed           # first admin, categories, locations
-npm run prisma:seed:demo      # optional: 13 sample listings
+npm run prisma:seed:demo      # optional: sample listings, photos, reviews and texts
 npm run dev
 
 # 2. Site, on http://localhost:3000 (in a second terminal)
@@ -30,7 +30,9 @@ npm install
 npm run dev
 ```
 
-Sign in at `/admin/login` with `ADMIN_EMAIL` and `ADMIN_PASSWORD`. Remove the sample listings with `npm run prisma:seed:demo -- --remove`.
+For everyday use, run `npm run build && npm start` in both folders instead of `npm run dev`: pages then open at once instead of being compiled on the first click.
+
+Sign in at `/admin/login` with `ADMIN_EMAIL` and `ADMIN_PASSWORD`. Remove the sample content with `npm run prisma:seed:demo -- --remove`.
 
 ## Deploy to Vercel
 

@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
 
 /**
@@ -36,6 +37,7 @@ export default defineConfig({
         JWT_SECRET: 'only-for-end-to-end-tests-0123456789abcdef',
         // Blank on purpose: tests must never upload to a real account.
         CLOUDINARY_CLOUD_NAME: '', CLOUDINARY_API_KEY: '', CLOUDINARY_API_SECRET: '',
+        UPLOAD_DIR: path.resolve('test-results/uploads'),
       },
     },
     {

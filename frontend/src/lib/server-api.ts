@@ -9,8 +9,10 @@ import type { District, Division } from '@/types/location';
 import type { Category, Property, PropertyType } from '@/types/property';
 import type { Faq, SeoSetting, SocialLink, Testimonial, WebsiteSettings } from '@/types/settings';
 
-/** How long public pages may reuse an answer, in seconds. */
-const FRESH = 60;
+/** How long public pages may reuse an answer, in seconds. Changes made in the admin area end it early. */
+const FRESH = 300;
+/** Marks every stored answer, so /api/revalidate can drop them all. */
+export const CONTENT = 'content';
 
 type Result<T> = { ok: true; body: T } | { ok: false; status: number };
 
@@ -27,7 +29,7 @@ const isOutage = (status: number) => status === 0 || status >= 500;
 async function tryFetch<T>(path: string): Promise<Result<T>> {
   try {
     const res = await fetch(`${env.serverApiUrl}${path}`, {
-      next: { revalidate: FRESH },
+      next: { revalidate: FRESH, tags: [CONTENT] },
       signal: AbortSignal.timeout(10_000),
     });
     if (!res.ok) return { ok: false, status: res.status };

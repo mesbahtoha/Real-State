@@ -3,7 +3,7 @@ import { asyncHandler } from '../../utils/asyncHandler';
 import { AppError } from '../../utils/AppError';
 import { success, paginated } from '../../utils/response';
 import { mediaService } from './media.service';
-import { deleteFromCloudinary, uploadImages } from '../../utils/cloudinary';
+import { deleteImageFile, uploadImages } from '../../utils/storage';
 
 export const list = asyncHandler(async (req: Request, res: Response) => {
   const r = await mediaService.list(req.query as any);
@@ -29,6 +29,6 @@ export const upload = asyncHandler(async (req: Request, res: Response) => {
 
 export const remove = asyncHandler(async (req: Request, res: Response) => {
   const row = await mediaService.remove(req.params.id, req.admin?.id);
-  await deleteFromCloudinary(row.publicId);
+  await deleteImageFile(row.publicId);
   return success(res, { message: 'Media deleted', data: null });
 });

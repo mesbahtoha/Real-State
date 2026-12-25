@@ -6,6 +6,12 @@ const emptyToNull = (v: unknown) => (typeof v === 'string' && v.trim() === '' ? 
 export const optionalText = (max: number) => z.preprocess(emptyToNull, z.string().trim().max(max).nullable().optional());
 export const optionalUrl = () =>
   z.preprocess(emptyToNull, z.url({ protocol: /^https?$/, message: 'Must be a valid http(s) URL' }).nullable().optional());
+/** A photo: a full address, or a path on the site such as /uploads/photo.jpg. */
+export const optionalImage = () =>
+  z.preprocess(
+    emptyToNull,
+    z.string().trim().max(2000).regex(/^(\/(?![/\\])|https?:\/\/)\S+$/, 'Must be an uploaded image or a full http(s) address').nullable().optional()
+  );
 export const optionalEmail = () => z.preprocess(emptyToNull, z.email('Enter a valid email address').nullable().optional());
 export const optionalId = () => z.preprocess(emptyToNull, z.string().min(1).nullable().optional());
 export const optionalNumber = (schema: z.ZodType<number>) =>

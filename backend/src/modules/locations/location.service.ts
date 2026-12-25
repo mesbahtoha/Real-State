@@ -13,21 +13,14 @@ function log(action: 'CREATE' | 'UPDATE' | 'DELETE', entity: string, row: { id: 
 
 /** Number of publicly visible listings per district id. */
 async function countByDistrict(): Promise<Map<string, number>> {
-  const perArea = await prisma.property.groupBy({
-    by: ['areaId'],
-    where: { status: { in: [...PUBLIC_PROPERTY_STATUSES] }, areaId: { not: null } },
-    _count: { _all: true },
-  });
   const areas = await prisma.area.findMany({
-    where: { id: { in: perArea.map((p) => p.areaId as string) } },
-    select: { id: true, upazila: { select: { districtId: true } } },
+    select: {
+      upazila: { select: { districtId: true } },
+      _count: { select: { properties: { where: { status: { in: [...PUBLIC_PROPERTY_STATUSES] } } } } },
+    },
   });
-  const districtOf = new Map(areas.map((a) => [a.id, a.upazila.districtId]));
   const counts = new Map<string, number>();
-  for (const p of perArea) {
-    const district = districtOf.get(p.areaId as string);
-    if (district) counts.set(district, (counts.get(district) ?? 0) + p._count._all);
-  }
+  for (const { upazila, _count } of areas) counts.set(upazila.districtId, (counts.get(upazila.districtId) ?? 0) + _count.properties);
   return counts;
 }
 

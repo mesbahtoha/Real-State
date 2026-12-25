@@ -11,7 +11,7 @@ Express, TypeScript, Prisma and PostgreSQL. See the [main README](../README.md) 
 | `npm run prisma:deploy` | Apply migrations to a database |
 | `npm run prisma:migrate` | Create a migration while developing |
 | `npm run prisma:seed` | Add the first admin, categories, types, amenities and locations. Safe to run again |
-| `npm run prisma:seed:demo` | Add 13 sample listings; `-- --remove` takes them away |
+| `npm run prisma:seed:demo` | Fill the site with sample content: 19 listings with photos, inquiries, visits, reviews and page texts. `-- --remove` takes it away |
 | `npm run lint`, `npm run typecheck`, `npm test` | Checks |
 
 The seed keeps an existing admin's password. To replace it with `ADMIN_PASSWORD`, run it with `ADMIN_RESET_PASSWORD=true`.
@@ -25,4 +25,5 @@ A request passes through the router, sign-in and role checks, Zod validation, a 
 - `src/app.ts` builds the Express app. `src/server.ts` runs it as a server, `api/index.ts` as a Vercel function.
 - `/api/v1/admin/*` needs a signed-in admin. `/api/v1/admin/admins*` needs the `SUPER_ADMIN` role.
 - In production the server refuses to start without `DATABASE_URL` and a `JWT_SECRET` of at least 32 characters.
-- Without the `CLOUDINARY_*` variables everything except uploads works; uploads answer 503.
+- Without the `CLOUDINARY_*` variables photos are kept in `uploads/` and served from `/uploads`. On Vercel, which has no lasting disk, uploads then answer 503. In development the same folder is used when Cloudinary refuses the sign-in.
+- Public answers are kept in memory for 60 seconds and dropped at once when an admin changes something. This works for one running copy; with several, set `CACHE_SECONDS=0`.
