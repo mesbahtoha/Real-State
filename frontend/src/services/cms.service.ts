@@ -1,13 +1,9 @@
 import { api } from '@/lib/axios';
-import type { ApiResponse } from '@/types/api';
+import type { ApiResponse, PaginatedResponse } from '@/types/api';
 import type { HomepageSection } from '@/types/homepage';
 import type { WebsiteSettings, SocialLink, Testimonial, Faq, SeoSetting, MediaItem } from '@/types/settings';
 
 export const homepageService = {
-  async public(): Promise<HomepageSection[]> {
-    const { data } = await api.get<ApiResponse<HomepageSection[]>>('/homepage');
-    return data.data;
-  },
   async adminList(): Promise<HomepageSection[]> {
     const { data } = await api.get<ApiResponse<HomepageSection[]>>('/admin/homepage');
     return data.data;
@@ -19,35 +15,27 @@ export const homepageService = {
 };
 
 export const settingsService = {
-  async public(): Promise<WebsiteSettings> {
-    const { data } = await api.get<ApiResponse<WebsiteSettings>>('/settings');
-    return data.data;
-  },
-  async contact(): Promise<Record<string, unknown>> {
-    const { data } = await api.get<ApiResponse<Record<string, unknown>>>('/settings/contact');
+  async get(): Promise<WebsiteSettings> {
+    const { data } = await api.get<ApiResponse<WebsiteSettings>>('/admin/settings');
     return data.data;
   },
   async update(payload: Record<string, unknown>): Promise<WebsiteSettings> {
     const { data } = await api.patch<ApiResponse<WebsiteSettings>>('/admin/settings', payload);
     return data.data;
   },
-  async social(): Promise<SocialLink[]> {
-    const { data } = await api.get<ApiResponse<SocialLink[]>>('/social-links');
-    return data.data;
-  },
 };
 
 export const testimonialService = {
-  async list(): Promise<Testimonial[]> {
-    const { data } = await api.get<ApiResponse<Testimonial[]>>('/testimonials');
-    return data.data;
-  },
   async adminList(): Promise<Testimonial[]> {
     const { data } = await api.get<ApiResponse<Testimonial[]>>('/admin/testimonials');
     return data.data;
   },
   async create(payload: Record<string, unknown>): Promise<Testimonial> {
     const { data } = await api.post<ApiResponse<Testimonial>>('/admin/testimonials', payload);
+    return data.data;
+  },
+  async update(id: string, payload: Record<string, unknown>): Promise<Testimonial> {
+    const { data } = await api.patch<ApiResponse<Testimonial>>(`/admin/testimonials/${id}`, payload);
     return data.data;
   },
   async remove(id: string): Promise<void> {
@@ -59,16 +47,16 @@ export const testimonialService = {
 };
 
 export const faqService = {
-  async list(): Promise<Faq[]> {
-    const { data } = await api.get<ApiResponse<Faq[]>>('/faqs');
-    return data.data;
-  },
   async adminList(): Promise<Faq[]> {
     const { data } = await api.get<ApiResponse<Faq[]>>('/admin/faqs');
     return data.data;
   },
   async create(payload: Record<string, unknown>): Promise<Faq> {
     const { data } = await api.post<ApiResponse<Faq>>('/admin/faqs', payload);
+    return data.data;
+  },
+  async update(id: string, payload: Record<string, unknown>): Promise<Faq> {
+    const { data } = await api.patch<ApiResponse<Faq>>(`/admin/faqs/${id}`, payload);
     return data.data;
   },
   async remove(id: string): Promise<void> {
@@ -79,11 +67,25 @@ export const faqService = {
   },
 };
 
-export const seoService = {
-  async get(pageKey: string): Promise<SeoSetting> {
-    const { data } = await api.get<ApiResponse<SeoSetting>>(`/seo/${pageKey}`);
+export const socialService = {
+  async adminList(): Promise<SocialLink[]> {
+    const { data } = await api.get<ApiResponse<SocialLink[]>>('/admin/social-links');
     return data.data;
   },
+  async create(payload: Record<string, unknown>): Promise<SocialLink> {
+    const { data } = await api.post<ApiResponse<SocialLink>>('/admin/social-links', payload);
+    return data.data;
+  },
+  async update(id: string, payload: Record<string, unknown>): Promise<SocialLink> {
+    const { data } = await api.patch<ApiResponse<SocialLink>>(`/admin/social-links/${id}`, payload);
+    return data.data;
+  },
+  async remove(id: string): Promise<void> {
+    await api.delete(`/admin/social-links/${id}`);
+  },
+};
+
+export const seoService = {
   async adminList(): Promise<SeoSetting[]> {
     const { data } = await api.get<ApiResponse<SeoSetting[]>>('/admin/seo');
     return data.data;
@@ -97,14 +99,12 @@ export const seoService = {
 export const mediaService = {
   async adminList(page = 1, limit = 24) {
     const { data } = await api.get(`/admin/media?page=${page}&limit=${limit}`);
-    return data as { data: MediaItem[]; meta: { total: number; totalPages: number; page: number } };
+    return data as PaginatedResponse<MediaItem>;
   },
   async upload(files: File[]): Promise<MediaItem[]> {
     const fd = new FormData();
     files.forEach((f) => fd.append('files', f));
-    const { data } = await api.post<ApiResponse<MediaItem[]>>('/admin/media/upload', fd, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    });
+    const { data } = await api.post<ApiResponse<MediaItem[]>>('/admin/media/upload', fd);
     return data.data;
   },
   async remove(id: string): Promise<void> {

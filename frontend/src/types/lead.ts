@@ -1,4 +1,3 @@
-export type { Category } from './property';
 export type LeadStatus = 'NEW' | 'CONTACTED' | 'INTERESTED' | 'FOLLOW_UP' | 'CLOSED' | 'CANCELLED';
 export interface Lead {
   id: string;

@@ -1,163 +1,235 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { propertySchema, type PropertyInput } from '@/schemas/property.schema';
-import { propertyService } from '@/services/property.service';
-import { categoryService, amenityService } from '@/services/category.service';
-import { locationService } from '@/services/location.service';
-import { apiErrorMessage } from '@/lib/axios';
+import { Panel } from '@/components/admin/AdminKit';
+import { ImageManager } from '@/components/admin/ImageManager';
+import { LocationPicker } from '@/components/admin/LocationPicker';
+import { Button, ButtonLink } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
-import { Textarea } from '@/components/ui/Textarea';
 import { Select } from '@/components/ui/Select';
-import { Button } from '@/components/ui/Button';
-import { useState } from 'react';
+import { Textarea } from '@/components/ui/Textarea';
+import { apiErrorMessage } from '@/lib/axios';
+import { PRICE_TYPE_LABELS, PURPOSE_LABELS, STATUS_LABELS, toOptions } from '@/lib/constants';
+import { prepareImage } from '@/lib/image';
+import { formatPrice, plural } from '@/lib/utils';
+import { propertySchema, type PropertyPayload } from '@/schemas/property.schema';
+import { amenityService, categoryService, propertyTypeService } from '@/services/category.service';
+import { propertyService } from '@/services/property.service';
+import type { Property } from '@/types/property';
 
-function LocationFields({ watch, setValue }: any) {
-  const divisionId = watch('__divisionId');
-  const districtId = watch('__districtId');
-  const upazilaId = watch('__upazilaId');
-  const { data: divisions } = useQuery({ queryKey: ['divisions'], queryFn: locationService.divisions });
-  const { data: districts } = useQuery({ queryKey: ['districts', divisionId], queryFn: () => locationService.districts(divisionId), enabled: !!divisionId });
-  const { data: upazilas } = useQuery({ queryKey: ['upazilas', districtId], queryFn: () => locationService.upazilas(districtId), enabled: !!districtId });
-  const { data: areas } = useQuery({ queryKey: ['areas', upazilaId], queryFn: () => locationService.areas(upazilaId), enabled: !!upazilaId });
-  return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-      <Select label="Division" value={divisionId ?? ''} onChange={(e) => { setValue('__divisionId', e.target.value); setValue('__districtId', ''); setValue('__upazilaId', ''); setValue('areaId', ''); }} placeholder="Select division" options={(divisions ?? []).map((d: any) => ({ label: d.name, value: d.id }))} />
-      <Select label="District" value={districtId ?? ''} onChange={(e) => { setValue('__districtId', e.target.value); setValue('__upazilaId', ''); setValue('areaId', ''); }} placeholder="Select district" options={(districts ?? []).map((d: any) => ({ label: d.name, value: d.id }))} />
-      <Select label="Upazila" value={upazilaId ?? ''} onChange={(e) => { setValue('__upazilaId', e.target.value); setValue('areaId', ''); }} placeholder="Select upazila" options={(upazilas ?? []).map((d: any) => ({ label: d.name, value: d.id }))} />
-      <Select label="Area" value={watch('areaId') ?? ''} onChange={(e) => setValue('areaId', e.target.value)} placeholder="Select area" options={(areas ?? []).map((d: any) => ({ label: d.name, value: d.id }))} />
-    </div>
-  );
+const TEXT = ['facing', 'shortDescription', 'description', 'address', 'videoUrl', 'seoTitle', 'seoDescription'] as const;
+const NUMBERS = ['price', 'areaSqft', 'bedrooms', 'bathrooms', 'balconies', 'floorNumber', 'totalFloors', 'parkingSpaces', 'yearBuilt', 'latitude', 'longitude'] as const;
+const LIST = '/admin/dashboard/properties';
+
+type FormValues = Record<(typeof TEXT)[number] | (typeof NUMBERS)[number], string> &
+  Pick<PropertyPayload, 'title' | 'categoryId' | 'propertyTypeId' | 'purpose' | 'status' | 'priceType' | 'areaId' | 'isFeatured' | 'isVerified' | 'amenityIds'>;
+
+function toForm(p?: Property): FormValues {
+  const optional = Object.fromEntries([...TEXT, ...NUMBERS].map((k) => [k, p?.[k] == null ? '' : String(p[k])])) as Record<
+    (typeof TEXT)[number] | (typeof NUMBERS)[number],
+    string
+  >;
+  return {
+    ...optional,
+    title: p?.title ?? '',
+    categoryId: p?.categoryId ?? '',
+    propertyTypeId: p?.propertyTypeId ?? '',
+    purpose: p?.purpose ?? 'SALE',
+    status: p?.status ?? 'DRAFT',
+    priceType: (p?.priceType as FormValues['priceType']) ?? 'FIXED',
+    areaId: p?.areaId ?? null,
+    isFeatured: p?.isFeatured ?? false,
+    isVerified: p?.isVerified ?? false,
+    amenityIds: p?.amenities?.map((a) => a.amenity.id) ?? [],
+  };
 }
 
-export function PropertyForm({ initial, id }: { initial?: Partial<PropertyInput & { __divisionId?: string; __districtId?: string; __upazilaId?: string }>; id?: string }) {
+export function PropertyForm({ property }: { property?: Property }) {
   const router = useRouter();
+  const qc = useQueryClient();
+  const [images, setImages] = useState(property?.images ?? []);
   const [files, setFiles] = useState<File[]>([]);
-  const { register, handleSubmit, watch, setValue, formState } = useForm<any>({
-    resolver: zodResolver(propertySchema),
-    defaultValues: { status: 'DRAFT', priceType: 'FIXED', purpose: 'SALE', isFeatured: false, isVerified: false, amenityIds: [], ...initial },
-  });
-  const { data: categories } = useQuery({ queryKey: ['admin-categories'], queryFn: categoryService.adminList });
-  const { data: amenities } = useQuery({ queryKey: ['admin-amenities'], queryFn: amenityService.adminList });
+  const [progress, setProgress] = useState<string | null>(null);
+  const categories = useQuery({ queryKey: ['admin-categories'], queryFn: categoryService.adminList });
+  const types = useQuery({ queryKey: ['admin-property-types'], queryFn: propertyTypeService.adminList });
+  const amenities = useQuery({ queryKey: ['admin-amenities'], queryFn: amenityService.adminList });
 
-  const onSubmit = async (values: any) => {
-    const { __divisionId, __districtId, __upazilaId, ...payload } = values;
-    Object.keys(payload).forEach((k) => {
-      if (payload[k] === '' || payload[k] === undefined) delete payload[k];
-    });
+  const { register, handleSubmit, control, formState } = useForm<FormValues, unknown, PropertyPayload>({
+    resolver: zodResolver(propertySchema) as any,
+    defaultValues: toForm(property),
+  });
+  const { errors, isSubmitting, isDirty, isSubmitSuccessful } = formState;
+  const unsaved = (isDirty || files.length > 0) && !isSubmitSuccessful;
+
+  useEffect(() => {
+    if (!unsaved) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [unsaved]);
+
+  const save = async (payload: PropertyPayload) => {
+    let saved: Property;
     try {
-      let propId = id;
-      if (!id) {
-        const created = await propertyService.create(payload);
-        propId = created.id;
-        toast.success('Property created');
-      } else {
-        await propertyService.update(id, payload);
-        toast.success('Property updated');
-      }
-      if (files.length && propId) {
-        await propertyService.uploadImages(propId, files);
-        toast.success('Images uploaded');
-      }
-      router.push('/admin/dashboard/properties');
+      saved = property ? await propertyService.update(property.id, payload) : await propertyService.create(payload);
     } catch (e) {
       toast.error(apiErrorMessage(e));
+      // Tells react-hook-form that this attempt failed, so the form still counts as unsaved.
+      throw e;
     }
+    let sent = 0;
+    try {
+      for (const file of files) {
+        setProgress(`Uploading photo ${sent + 1} of ${files.length}`);
+        await propertyService.uploadImages(saved.id, [await prepareImage(file)]);
+        sent++;
+      }
+      toast.success(property ? 'Saved changes' : 'Added property');
+    } catch (e) {
+      // The listing itself is safe; say which part is missing and stay where photos can be added again.
+      toast.error(`Saved the property, but ${plural(files.length - sent, 'photo')} did not upload. ${apiErrorMessage(e)}`);
+    }
+    await Promise.all(['admin-properties', 'dashboard'].map((k) => qc.invalidateQueries({ queryKey: [k] })));
+    router.push(sent < files.length && !property ? `${LIST}/${saved.id}/edit` : LIST);
   };
 
-  const amenityIds: string[] = watch('amenityIds') ?? [];
+  const [price, priceType] = useWatch({ control, name: ['price', 'priceType'] });
+  const named = (rows?: Array<{ id: string; name: string; isActive: boolean }>, keep?: string) =>
+    (rows ?? []).filter((r) => r.isActive || r.id === keep).map((r) => ({ label: r.name, value: r.id }));
+  const number = (name: (typeof NUMBERS)[number], label: string, hint?: string) => (
+    <Input label={label} hint={hint} inputMode="decimal" autoComplete="off" error={errors[name]?.message} {...register(name)} />
+  );
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-6" aria-label={id ? 'Edit property' : 'New property'}>
-      <section className="space-y-3 rounded-xl border border-border bg-white p-4" aria-labelledby="basic-h">
-        <h2 id="basic-h" className="font-semibold">Basic Information</h2>
-        <Input label="Title" required error={formState.errors.title?.message as string} {...register('title')} />
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Select label="Category" {...register('categoryId')} placeholder="Select" options={(categories ?? []).map((c: any) => ({ label: c.name, value: c.id }))} error={formState.errors.categoryId?.message as string} />
-          <Input label="Property Type ID" placeholder="Use type list below" {...register('propertyTypeId')} error={formState.errors.propertyTypeId?.message as string} />
-          <Select label="Purpose" {...register('purpose')} options={[{ label: 'Sale', value: 'SALE' }, { label: 'Rent', value: 'RENT' }, { label: 'Lease', value: 'LEASE' }]} />
-          <Select label="Status" {...register('status')} options={['DRAFT', 'PUBLISHED', 'SOLD', 'RENTED', 'ARCHIVED'].map((s) => ({ label: s, value: s }))} />
-        </div>
-      </section>
+    <form
+      noValidate
+      aria-label={property ? 'Edit property' : 'Add property'}
+      onSubmit={(e) =>
+        handleSubmit(save, () => {
+          toast.error('Some fields need another look');
+        })(e).catch(() => {})
+      }
+      className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]"
+    >
+      <div className="min-w-0 space-y-6">
+        <Panel title="Basics">
+          <div className="space-y-4">
+            <Input label="Title" required error={errors.title?.message} placeholder="3-bedroom flat near Banani lake" {...register('title')} />
+            <div className="grid gap-4 sm:grid-cols-3">
+              <Select label="Category" required placeholder="Choose" options={named(categories.data, property?.categoryId)} error={errors.categoryId?.message} key={`c${categories.isSuccess}`} {...register('categoryId')} />
+              <Select label="Type" required placeholder="Choose" options={named(types.data, property?.propertyTypeId)} error={errors.propertyTypeId?.message} key={`t${types.isSuccess}`} {...register('propertyTypeId')} />
+              <Select label="Purpose" options={toOptions(PURPOSE_LABELS)} {...register('purpose')} />
+            </div>
+            <Textarea label="Short description" rows={2} hint="One or two sentences, also used in search results." error={errors.shortDescription?.message} {...register('shortDescription')} />
+            <Textarea label="Full description" rows={8} error={errors.description?.message} {...register('description')} />
+          </div>
+        </Panel>
 
-      <section className="space-y-3 rounded-xl border border-border bg-white p-4" aria-labelledby="price-h">
-        <h2 id="price-h" className="font-semibold">Pricing</h2>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Input label="Price" type="number" {...register('price')} />
-          <Select label="Price Type" {...register('priceType')} options={['FIXED', 'NEGOTIABLE', 'PER_MONTH', 'PER_SQFT', 'CALL_FOR_PRICE'].map((s) => ({ label: s, value: s }))} />
-        </div>
-      </section>
+        <Panel title="Price">
+          <div className="grid gap-4 sm:grid-cols-2">
+            {number('price', 'Price in taka', /^\d+(\.\d+)?$/.test(price) ? `Shown as ${formatPrice(price, priceType)}` : 'Digits only. Leave empty for “Call for price”.')}
+            <Select label="Price is" options={toOptions(PRICE_TYPE_LABELS)} {...register('priceType')} />
+          </div>
+        </Panel>
 
-      <section className="space-y-3 rounded-xl border border-border bg-white p-4" aria-labelledby="det-h">
-        <h2 id="det-h" className="font-semibold">Property Details</h2>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <Input label="Bedrooms" type="number" {...register('bedrooms')} />
-          <Input label="Bathrooms" type="number" {...register('bathrooms')} />
-          <Input label="Balconies" type="number" {...register('balconies')} />
-          <Input label="Area (sqft)" type="number" step="any" {...register('areaSqft')} />
-          <Input label="Floor" type="number" {...register('floorNumber')} />
-          <Input label="Total Floors" type="number" {...register('totalFloors')} />
-          <Input label="Parking" type="number" {...register('parkingSpaces')} />
-          <Input label="Year Built" type="number" {...register('yearBuilt')} />
-        </div>
-        <Input label="Facing" {...register('facing')} />
-        <Textarea label="Short Description" {...register('shortDescription')} />
-        <Textarea label="Full Description" {...register('description')} />
-      </section>
+        <Panel title="Details" description="Leave empty anything that does not apply. Floor and facing also draw the 3D building on the listing.">
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+            {number('areaSqft', 'Size in sq ft')}
+            {number('bedrooms', 'Bedrooms')}
+            {number('bathrooms', 'Bathrooms')}
+            {number('balconies', 'Balconies')}
+            {number('floorNumber', 'Floor', '0 is the ground floor')}
+            {number('totalFloors', 'Floors in building')}
+            <Input label="Faces" placeholder="South-east" error={errors.facing?.message} {...register('facing')} />
+            {number('parkingSpaces', 'Parking spaces')}
+            {number('yearBuilt', 'Year built')}
+          </div>
+        </Panel>
 
-      <section className="space-y-3 rounded-xl border border-border bg-white p-4" aria-labelledby="loc-h">
-        <h2 id="loc-h" className="font-semibold">Location</h2>
-        <LocationFields watch={watch} setValue={setValue} />
-        <Input label="Address" {...register('address')} />
-        <div className="grid grid-cols-2 gap-3">
-          <Input label="Latitude" type="number" step="any" {...register('latitude')} />
-          <Input label="Longitude" type="number" step="any" {...register('longitude')} />
-        </div>
-      </section>
+        <Panel title="Location">
+          <Controller control={control} name="areaId" render={({ field }) => <LocationPicker area={property?.area} value={field.value} onChange={field.onChange} />} />
+          <div className="mt-4 space-y-4">
+            <Input label="Address" error={errors.address?.message} {...register('address')} />
+            <div className="grid grid-cols-2 gap-4">
+              {number('latitude', 'Latitude', 'For the map link')}
+              {number('longitude', 'Longitude')}
+            </div>
+          </div>
+        </Panel>
 
-      <section className="space-y-3 rounded-xl border border-border bg-white p-4" aria-labelledby="am-h">
-        <h2 id="am-h" className="font-semibold">Amenities</h2>
-        <div className="flex flex-wrap gap-2">
-          {(amenities ?? []).map((a: any) => (
-            <label key={a.id} className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-border px-3 py-1 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/10">
+        <Panel title="Photos and video" description="JPEG, PNG or WebP. Large photos are made smaller for you.">
+          <div className="space-y-4">
+            {property && <ImageManager propertyId={property.id} images={images} onChange={setImages} />}
+            <div>
+              <label htmlFor="photos" className="mb-1.5 block text-sm font-semibold">
+                Add photos
+              </label>
               <input
-                type="checkbox"
-                className="accent-primary"
-                checked={amenityIds.includes(a.id)}
-                onChange={(e) => {
-                  const next = e.target.checked ? [...amenityIds, a.id] : amenityIds.filter((x) => x !== a.id);
-                  setValue('amenityIds', next);
-                }}
+                id="photos"
+                type="file"
+                multiple
+                accept="image/jpeg,image/png,image/webp"
+                onChange={(e) => setFiles(Array.from(e.target.files ?? []))}
+                className="block w-full text-ink-soft file:mr-4 file:h-11 file:cursor-pointer file:rounded-md file:border-0 file:bg-pond-light file:px-5 file:font-semibold file:text-ink"
               />
-              {a.name}
-            </label>
-          ))}
+              {!!files.length && <p className="mt-1.5 text-sm text-ink-soft">{plural(files.length, 'photo')} will upload when you save.</p>}
+            </div>
+            <Input label="Video address" inputMode="url" placeholder="https://" error={errors.videoUrl?.message} {...register('videoUrl')} />
+          </div>
+        </Panel>
+
+        <Panel title="Amenities">
+          <Controller
+            control={control}
+            name="amenityIds"
+            render={({ field }) => (
+              <div className="grid grid-cols-2 gap-x-6 gap-y-2.5 sm:grid-cols-3">
+                {named(amenities.data).map((a) => (
+                  <label key={a.value} className="flex items-center gap-2.5">
+                    <input
+                      type="checkbox"
+                      className="h-5 w-5 accent-pond"
+                      checked={field.value.includes(a.value)}
+                      onChange={(e) => field.onChange(e.target.checked ? [...field.value, a.value] : field.value.filter((x) => x !== a.value))}
+                    />
+                    {a.label}
+                  </label>
+                ))}
+              </div>
+            )}
+          />
+        </Panel>
+
+        <Panel title="Search engines" description="Leave empty to use the title and short description.">
+          <div className="space-y-4">
+            <Input label="Search title" error={errors.seoTitle?.message} {...register('seoTitle')} />
+            <Textarea label="Search description" rows={2} error={errors.seoDescription?.message} {...register('seoDescription')} />
+          </div>
+        </Panel>
+      </div>
+
+      <Panel title="Publishing" className="xl:sticky xl:top-20">
+        <div className="space-y-4">
+          <Select label="Status" options={toOptions(STATUS_LABELS)} hint="Drafts and archived listings are hidden from visitors." {...register('status')} />
+          <label className="flex items-center gap-2.5 font-medium">
+            <input type="checkbox" className="h-5 w-5 accent-pond" {...register('isFeatured')} /> Feature on the homepage
+          </label>
+          <label className="flex items-center gap-2.5 font-medium">
+            <input type="checkbox" className="h-5 w-5 accent-pond" {...register('isVerified')} /> We have verified the details
+          </label>
+          <Button type="submit" className="w-full" loading={isSubmitting}>
+            {progress && isSubmitting ? progress : property ? 'Save changes' : 'Add property'}
+          </Button>
+          <ButtonLink href={LIST} variant="ghost" className="w-full">
+            Cancel
+          </ButtonLink>
         </div>
-      </section>
-
-      <section className="space-y-3 rounded-xl border border-border bg-white p-4" aria-labelledby="img-h">
-        <h2 id="img-h" className="font-semibold">Images</h2>
-        <label htmlFor="prop-images" className="block text-sm font-medium">Upload (JPEG/PNG/WEBP, max 5MB each)</label>
-        <input id="prop-images" type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={(e) => setFiles(Array.from(e.target.files ?? []))} className="text-sm" />
-        {!!files.length && <p className="text-sm text-slate-500">{files.length} file(s) selected</p>}
-        <Input label="Video URL" {...register('videoUrl')} error={formState.errors.videoUrl?.message as string} />
-      </section>
-
-      <section className="space-y-3 rounded-xl border border-border bg-white p-4" aria-labelledby="seo-h">
-        <h2 id="seo-h" className="font-semibold">SEO & Publishing</h2>
-        <Input label="SEO Title" {...register('seoTitle')} />
-        <Textarea label="SEO Description" {...register('seoDescription')} />
-        <div className="flex gap-4 text-sm">
-          <label className="inline-flex items-center gap-1"><input type="checkbox" {...register('isFeatured')} className="accent-primary" /> Featured</label>
-          <label className="inline-flex items-center gap-1"><input type="checkbox" {...register('isVerified')} className="accent-primary" /> Verified</label>
-        </div>
-      </section>
-
-      <Button type="submit" loading={formState.isSubmitting}>{id ? 'Update Property' : 'Create Property'}</Button>
+      </Panel>
     </form>
   );
 }

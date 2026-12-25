@@ -1,135 +1,266 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { BadgeCheck, Check, MapPin, Phone, Play } from 'lucide-react';
+import { ContactTabs } from '@/components/forms/LeadForms';
+import { WhatsAppIcon, WhatsAppLink } from '@/components/layout/WhatsAppLink';
+import { Elevation } from '@/components/property/Elevation';
+import { placeOf, PropertyGrid } from '@/components/property/PropertyCard';
 import { PropertyGallery } from '@/components/property/PropertyGallery';
-import { InquiryForm, VisitForm } from '@/components/forms/LeadForms';
-import { Breadcrumb } from '@/components/ui/Feedback';
-import { Badge } from '@/components/ui/Card';
-import { formatPrice, buildWhatsAppUrl, propertyWhatsAppText } from '@/lib/utils';
+import { BuildingView } from '@/components/scene/BuildingView';
+import { buttonClass, ButtonLink } from '@/components/ui/Button';
+import { Badge, Breadcrumb } from '@/components/ui/Feedback';
+import { env } from '@/config/env';
+import { PRICE_TYPE_LABELS, PURPOSE_LABELS } from '@/lib/constants';
+import { getProperty, getSettings, getSimilar } from '@/lib/server-api';
+import { cn, floorLabel, formatArea, formatPrice, formatPriceExact, jsonLd, phoneHref, propertyWhatsAppText } from '@/lib/utils';
 import { TrackView } from './TrackView';
-import { SimilarProperties } from './SimilarProperties';
 
-const base = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:5000/api/v1';
-const site = process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000';
+type Props = { params: Promise<{ slug: string }> };
 
-async function getProperty(slug: string) {
-  const r = await fetch(`${base}/properties/${slug}`, { next: { revalidate: 60 } });
-  if (r.status === 404) return null;
-  if (!r.ok) throw new Error('Failed to load property');
-  const j = await r.json();
-  return j.data;
-}
-
-async function getContact() {
-  try {
-    const r = await fetch(`${base}/settings/contact`, { next: { revalidate: 600 } });
-    if (!r.ok) return {};
-    return (await r.json()).data ?? {};
-  } catch {
-    return {};
-  }
-}
-
-export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {
-  const p = await getProperty(params.slug).catch(() => null);
-  if (!p) return { title: 'Property Not Found' };
-  const title = p.seoTitle ?? `${p.title} | Real Estate`;
-  const description = p.seoDescription ?? p.shortDescription ?? `${p.title} in ${p.address ?? 'Bangladesh'}`;
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const p = await getProperty((await params).slug);
+  if (!p) return { title: 'Property not found' };
+  const title = p.seoTitle || p.title;
+  const place = placeOf(p);
+  const description = p.seoDescription || p.shortDescription || `${p.title}${place ? ` in ${place}` : ''}. ${formatPrice(p.price, p.priceType)}.`;
+  const path = `/properties/${p.slug}`;
   return {
     title,
     description,
-    alternates: { canonical: `${site}/properties/${p.slug}` },
-    openGraph: {
-      title,
-      description,
-      url: `${site}/properties/${p.slug}`,
-      images: p.seoImage ?? p.images?.[0]?.url ? [{ url: (p.seoImage ?? p.images[0].url) as string }] : undefined,
-      type: 'article',
-    },
+    alternates: { canonical: path },
+    openGraph: { title, description, url: path, images: [p.seoImage || p.images?.[0]?.url || '/og.jpg'] },
   };
 }
 
-export default async function PropertyDetailsPage({ params }: { params: { slug: string } }) {
-  const property = await getProperty(params.slug).catch(() => null);
-  if (!property) notFound();
-  const contact: any = await getContact();
-  const waNumber: string | undefined = contact.whatsappNumber ?? contact.phone;
-  const waUrl = waNumber
-    ? buildWhatsAppUrl(waNumber, propertyWhatsAppText({ title: property.title, propertyId: property.propertyId, url: `${site}/properties/${property.slug}` }))
-    : undefined;
+export default async function PropertyPage({ params }: Props) {
+  const { slug } = await params;
+  const p = await getProperty(slug);
+  if (!p) notFound();
+  const [settings, similar] = await Promise.all([getSettings(), getSimilar(slug)]);
 
-  const amenities: string[] = (property.amenities ?? []).map((a: any) => a.amenity?.name ?? a.name).filter(Boolean);
-  const jsonLd = {
-    '@context': 'https://schema.org',
-    '@type': 'RealEstateListing',
-    name: property.title,
-    url: `${site}/properties/${property.slug}`,
-    image: property.images?.[0]?.url,
-    address: property.address,
-    offers: property.price ? { '@type': 'Offer', price: String(property.price), priceCurrency: 'BDT' } : undefined,
-  };
+  const url = `${env.siteUrl}/properties/${p.slug}`;
+  const chat = settings.whatsappNumber || settings.phone;
+  const tel = settings.phone && phoneHref(settings.phone);
+  const chatText = propertyWhatsAppText({ title: p.title, propertyId: p.propertyId, url });
+  const closed = p.status === 'SOLD' ? 'sold' : p.status === 'RENTED' ? 'rented' : null;
+  const isLand = /land|plot/.test(p.propertyType?.slug ?? '');
+  const amenities = (p.amenities ?? []).map((a) => a.amenity.name);
+  const exact = p.priceType === 'CALL_FOR_PRICE' ? null : formatPriceExact(p.price);
+  const map =
+    p.latitude != null && p.longitude != null
+      ? `https://www.google.com/maps/search/?api=1&query=${p.latitude},${p.longitude}`
+      : p.address
+        ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.address)}`
+        : null;
+
+  const facts: Array<[string, string | null]> = [
+    ['Size', formatArea(p.areaSqft)],
+    ['Bedrooms', p.bedrooms?.toString() ?? null],
+    ['Bathrooms', p.bathrooms?.toString() ?? null],
+    ['Balconies', p.balconies?.toString() ?? null],
+    ['Floor', p.floorNumber != null ? floorLabel(p.floorNumber) : null],
+    ['Floors in building', p.totalFloors?.toString() ?? null],
+    ['Faces', p.facing ?? null],
+    ['Parking', p.parkingSpaces ? `${p.parkingSpaces} ${p.parkingSpaces === 1 ? 'car' : 'cars'}` : null],
+    ['Built', p.yearBuilt?.toString() ?? null],
+    ['Type', p.propertyType?.name ?? null],
+    ['Property ID', p.propertyId],
+  ];
+
+  const contactButtons = (className?: string) => (
+    <div className={cn('grid auto-cols-fr grid-flow-col gap-2', className)}>
+      {chat && (
+        <WhatsAppLink phone={chat} text={chatText} propertyId={p.id} className={buttonClass('outline')}>
+          <WhatsAppIcon className="h-5 w-5 text-[#188a45]" /> WhatsApp
+        </WhatsAppLink>
+      )}
+      {tel && (
+        <a href={tel} className={buttonClass('dark')}>
+          <Phone className="h-4 w-4" aria-hidden="true" /> Call
+        </a>
+      )}
+    </div>
+  );
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-6">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
-      <TrackView propertyId={property.id} />
-      <Breadcrumb items={[{ label: 'Home', href: '/' }, { label: 'Properties', href: '/properties' }, { label: property.title }]} />
-      <div className="mt-4 grid gap-8 lg:grid-cols-[1fr_360px]">
-        <div className="space-y-6">
-          <PropertyGallery images={property.images ?? []} title={property.title} />
+    <div className="pb-20 lg:pb-0">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={jsonLd({
+          '@context': 'https://schema.org',
+          '@type': 'RealEstateListing',
+          name: p.title,
+          description: p.shortDescription || undefined,
+          url,
+          datePosted: p.publishedAt || p.createdAt,
+          image: p.images?.map((i) => i.url),
+          address: p.address || undefined,
+          offers: exact
+            ? {
+                '@type': 'Offer',
+                price: String(p.price),
+                priceCurrency: 'BDT',
+                availability: closed ? 'https://schema.org/SoldOut' : 'https://schema.org/InStock',
+              }
+            : undefined,
+        })}
+      />
+      <TrackView propertyId={p.id} />
+      <div className="page py-6">
+        <Breadcrumb items={[{ label: 'Home', href: '/' }, { label: 'Properties', href: '/properties' }, { label: p.title }]} />
+      </div>
+
+      <div className="page grid gap-x-12 gap-y-10 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="min-w-0 space-y-12">
           <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge className="bg-primary text-white">{property.purpose}</Badge>
-              <Badge className="bg-surface text-slate-600">{property.status}</Badge>
-              {property.isFeatured && <Badge className="bg-warning text-white">Featured</Badge>}
+            {p.images?.length ? (
+              <PropertyGallery images={p.images} title={p.title} />
+            ) : (
+              <div className="aspect-[4/3] overflow-hidden rounded-lg sm:aspect-[16/9]">
+                <Elevation property={p} />
+              </div>
+            )}
+            <div className="mt-6 flex flex-wrap gap-2">
+              <Badge className={closed ? 'bg-ink capitalize text-white' : 'bg-pond-light'}>{closed ?? PURPOSE_LABELS[p.purpose]}</Badge>
+              {p.isFeatured && <Badge className="bg-sun-light">Featured</Badge>}
+              {p.isVerified && (
+                <Badge className="bg-pond-light">
+                  <BadgeCheck className="h-4 w-4 text-pond" aria-hidden="true" /> Verified
+                </Badge>
+              )}
             </div>
-            <h1 className="mt-2 text-2xl font-bold md:text-3xl">{property.title}</h1>
-            <p className="mt-1 text-sm text-slate-500">ID: {property.propertyId}{property.address ? ` · ${property.address}` : ''}</p>
-            <p className="mt-2 text-2xl font-bold text-primary">{formatPrice(property.price)}</p>
+            <h1 className="display mt-3 text-title">{p.title}</h1>
+            {(p.address || placeOf(p)) && (
+              <p className="mt-2 flex items-start gap-1.5 text-lg text-ink-soft">
+                <MapPin className="mt-1 h-5 w-5 shrink-0" aria-hidden="true" />
+                <span>
+                  {p.address || placeOf(p)}
+                  {map && (
+                    <a href={map} target="_blank" rel="noopener noreferrer" className="link ml-3 whitespace-nowrap text-base">
+                      Open map
+                    </a>
+                  )}
+                </span>
+              </p>
+            )}
+            <p className="display mt-5 text-3xl text-pond sm:text-4xl">{formatPrice(p.price, p.priceType)}</p>
+            <p className="mt-1 text-ink-soft">
+              {exact && Number(p.price) >= 1e5 && <span className="mr-3">{exact}</span>}
+              {p.priceType === 'NEGOTIABLE' && PRICE_TYPE_LABELS.NEGOTIABLE}
+            </p>
           </div>
-          {property.description && (
-            <section aria-labelledby="desc-h">
-              <h2 id="desc-h" className="text-lg font-semibold">Description</h2>
-              <p className="mt-2 whitespace-pre-line text-sm leading-6 text-slate-600">{property.description}</p>
+
+          <section aria-labelledby="facts">
+            <h2 id="facts" className="display text-2xl">
+              Key facts
+            </h2>
+            <dl className="mt-4 grid grid-cols-2 gap-x-8 border-t border-line sm:grid-cols-3">
+              {facts.map(([label, value]) =>
+                value ? (
+                  <div key={label} className="border-b border-line py-3">
+                    <dt className="text-sm text-ink-soft">{label}</dt>
+                    <dd className="text-lg font-semibold">{value}</dd>
+                  </div>
+                ) : null
+              )}
+            </dl>
+          </section>
+
+          {!isLand && !!p.totalFloors && (
+            <section aria-labelledby="position">
+              <h2 id="position" className="display mb-4 text-2xl">
+                {p.floorNumber != null ? 'Where it sits' : 'The building'}
+              </h2>
+              <BuildingView totalFloors={p.totalFloors} floorNumber={p.floorNumber} facing={p.facing} />
             </section>
           )}
+
+          {(p.description || p.shortDescription || p.videoUrl) && (
+            <section aria-labelledby="about">
+              <h2 id="about" className="display text-2xl">
+                About this property
+              </h2>
+              <p className="mt-4 max-w-2xl whitespace-pre-line text-lg leading-relaxed">{p.description || p.shortDescription}</p>
+              {p.videoUrl && (
+                <a href={p.videoUrl} target="_blank" rel="noopener noreferrer" className={buttonClass('outline', 'md', 'mt-5')}>
+                  <Play className="h-4 w-4" aria-hidden="true" /> Watch the video
+                </a>
+              )}
+            </section>
+          )}
+
           {!!amenities.length && (
-            <section aria-labelledby="am-h">
-              <h2 id="am-h" className="text-lg font-semibold">Amenities</h2>
-              <ul className="mt-2 flex flex-wrap gap-2">
+            <section aria-labelledby="amenities">
+              <h2 id="amenities" className="display text-2xl">
+                Amenities
+              </h2>
+              <ul className="mt-4 grid grid-cols-2 gap-x-8 gap-y-3 sm:grid-cols-3">
                 {amenities.map((a) => (
-                  <li key={a} className="rounded-full bg-surface px-3 py-1 text-sm">{a}</li>
+                  <li key={a} className="flex items-center gap-2.5">
+                    <Check className="h-5 w-5 shrink-0 text-pond" aria-hidden="true" /> {a}
+                  </li>
                 ))}
               </ul>
             </section>
           )}
-          <section aria-labelledby="sim-h">
-            <h2 id="sim-h" className="text-lg font-semibold">Similar Properties</h2>
-            <div className="mt-3"><SimilarProperties slug={property.slug} /></div>
-          </section>
         </div>
-        <aside className="space-y-4 lg:sticky lg:top-20 lg:self-start">
-          <div className="rounded-xl border border-border bg-white p-4">
-            <h2 className="font-semibold">Contact</h2>
-            <div className="mt-3 grid grid-cols-2 gap-2">
-              {waUrl && <a href={waUrl} target="_blank" rel="noopener noreferrer" className="rounded-lg bg-[#25d366] px-3 py-2 text-center text-sm font-semibold text-white">WhatsApp</a>}
-              {contact.phone && <a href={`tel:${contact.phone}`} className="rounded-lg bg-primary px-3 py-2 text-center text-sm font-semibold text-white">Call Now</a>}
-            </div>
-          </div>
-          <div className="rounded-xl border border-border bg-white p-4">
-            <h2 className="font-semibold">Send Inquiry</h2>
-            <div className="mt-3"><InquiryForm propertyId={property.id} /></div>
-          </div>
-          <div className="rounded-xl border border-border bg-white p-4">
-            <h2 className="font-semibold">Book a Visit</h2>
-            <div className="mt-3"><VisitForm propertyId={property.id} /></div>
+
+        <aside id="contact" aria-label="Contact" className="scroll-mt-20 lg:sticky lg:top-20 lg:max-h-[calc(100dvh-6rem)] lg:self-start lg:overflow-y-auto">
+          <div className="rounded-lg border border-line p-5">
+            {closed ? (
+              <>
+                <h2 className="display text-xl">This property has been {closed}</h2>
+                <p className="mt-2 text-ink-soft">We can call you when something similar is listed.</p>
+                <ButtonLink href="/contact" className="mt-5 w-full">
+                  Tell us what you need
+                </ButtonLink>
+              </>
+            ) : (
+              <>
+                {contactButtons('mb-3 hidden lg:grid')}
+                <ContactTabs propertyId={p.id} />
+              </>
+            )}
           </div>
         </aside>
       </div>
-      {/* sticky mobile contact bar */}
-      {(waUrl || contact.phone) && (
-        <div className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-2 gap-px bg-white shadow-[0_-2px_10px_rgba(0,0,0,0.08)] lg:hidden">
-          {waUrl ? <a href={waUrl} target="_blank" rel="noopener noreferrer" className="bg-[#25d366] py-3 text-center text-sm font-semibold text-white">WhatsApp</a> : <span />}
-          {contact.phone ? <a href={`tel:${contact.phone}`} className="bg-primary py-3 text-center text-sm font-semibold text-white">Call Now</a> : <span />}
+
+      {!!similar.length && (
+        <section aria-labelledby="similar" className="mt-16 bg-mist">
+          <div className="page py-14">
+            <div className="mb-8 flex flex-wrap items-baseline justify-between gap-4">
+              <h2 id="similar" className="display text-title">
+                Similar properties
+              </h2>
+              {p.category && (
+                <Link href={`/categories/${p.category.slug}`} className="link">
+                  See all in {p.category.name}
+                </Link>
+              )}
+            </div>
+            <PropertyGrid properties={similar.slice(0, 3)} />
+          </div>
+        </section>
+      )}
+
+      {!closed && (
+        <div className="fixed inset-x-0 bottom-0 z-30 flex gap-2 border-t border-line bg-white p-3 lg:hidden">
+          <a href="#contact" className={buttonClass('primary', 'md', 'flex-1 px-3')}>
+            Book a visit
+          </a>
+          {chat && (
+            <WhatsAppLink phone={chat} text={chatText} propertyId={p.id} className={buttonClass('outline', 'md', 'px-3.5')}>
+              <WhatsAppIcon className="h-5 w-5 text-[#188a45]" />
+              <span className="sr-only">WhatsApp</span>
+            </WhatsAppLink>
+          )}
+          {tel && (
+            <a href={tel} className={buttonClass('dark', 'md', 'px-3.5')}>
+              <Phone className="h-5 w-5" aria-hidden="true" />
+              <span className="sr-only">Call</span>
+            </a>
+          )}
         </div>
       )}
     </div>

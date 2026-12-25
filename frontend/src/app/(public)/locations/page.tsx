@@ -1,33 +1,45 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { EmptyState, PageIntro } from '@/components/ui/Feedback';
+import { getLocationTree } from '@/lib/server-api';
 
-export const metadata: Metadata = { title: 'Locations', description: 'Browse properties by location.' };
-
-const base = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:5000/api/v1';
+export const revalidate = 60;
+export const metadata: Metadata = {
+  title: 'Locations',
+  description: 'Browse properties by division and district across Bangladesh.',
+  alternates: { canonical: '/locations' },
+};
 
 export default async function LocationsPage() {
-  let divisions: any[] = [];
-  try {
-    const r = await fetch(`${base}/locations/divisions`, { next: { revalidate: 600 } });
-    if (r.ok) divisions = (await r.json()).data ?? [];
-  } catch {
-    divisions = [];
-  }
+  const divisions = await getLocationTree();
   return (
-    <div className="mx-auto max-w-7xl px-4 py-10">
-      <h1 className="text-2xl font-bold">Locations</h1>
-      <p className="mt-1 text-sm text-slate-500">Explore properties across Bangladesh.</p>
-      <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {divisions.map((d: any) => (
-          <div key={d.id} className="rounded-xl border border-border bg-white p-5">
-            <h2 className="font-semibold">{d.name}</h2>
-            <Link href={`/locations/${d.slug}`} className="mt-1 inline-block text-sm text-primary hover:underline">
-              View districts →
-            </Link>
+    <>
+      <PageIntro title="Locations">Choose a district. The number is how many properties are listed there today.</PageIntro>
+      <div className="page py-12">
+        {divisions.length ? (
+          <div className="columns-1 gap-12 sm:columns-2 lg:columns-3">
+            {divisions.map((d) => (
+              <section key={d.id} aria-labelledby={`div-${d.slug}`} className="mb-10 break-inside-avoid">
+                <h2 id={`div-${d.slug}`} className="display border-b-[3px] border-sun pb-2 text-2xl">
+                  {d.name}
+                </h2>
+                <ul>
+                  {d.districts.map((x) => (
+                    <li key={x.id} className="border-b border-line">
+                      <Link href={`/locations/${x.slug}`} className="flex justify-between gap-4 py-2.5 font-medium hover:text-pond">
+                        {x.name}
+                        <span className={x.propertyCount ? 'font-semibold' : 'text-ink-soft'}>{x.propertyCount ?? 0}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
           </div>
-        ))}
+        ) : (
+          <EmptyState title="No locations yet" description="Browse all listings instead." />
+        )}
       </div>
-      {!divisions.length && <p className="mt-4 text-sm text-slate-500">No locations yet.</p>}
-    </div>
+    </>
   );
 }

@@ -5,12 +5,12 @@ Response envelope: `{ success, message, data, meta? }` where `meta = { page, lim
 Auth: `Authorization: Bearer <token>` (login also sets HTTP-only `accessToken` cookie).
 
 ## Health
-- `GET /health` — public. `{ success, message, timestamp, database }`.
+- `GET /health` — public. `{ success, message, timestamp, database }`. Answers 503 when the database cannot be reached.
 
 ## Auth
 - `POST /api/v1/auth/login` — public (rate-limited). Body `{ email, password }` → `{ admin, accessToken }`.
-- `POST /api/v1/auth/logout` — auth.
-- `GET /api/v1/auth/me` — auth.
+- `POST /api/v1/auth/logout` — clears the cookie; works with an expired session too.
+- `GET /api/v1/auth/me` — auth → `{ admin }`.
 
 ## Properties (public)
 - `GET /api/v1/properties?search=&category=&propertyType=&purpose=SALE&status=PUBLISHED&division=&district=&upazila=&area=&minPrice=&maxPrice=&minArea=&maxArea=&bedrooms=&bathrooms=&featured=true&sort=newest&page=1&limit=12`
@@ -26,19 +26,19 @@ Auth: `Authorization: Bearer <token>` (login also sets HTTP-only `accessToken` c
 - `GET /api/v1/admin/properties?search=&status=&purpose=&categoryId=&isFeatured=&sort=&page=&limit=`
 - `POST /api/v1/admin/properties` — Body: `title, categoryId, propertyTypeId, purpose, price?, priceType?, areaSqft?, bedrooms?, bathrooms?, balconies?, floorNumber?, totalFloors?, parkingSpaces?, facing?, yearBuilt?, address?, latitude?, longitude?, areaId?, isFeatured?, isVerified?, videoUrl?, seo*, amenityIds[]`.
 - `GET /api/v1/admin/properties/:id`
-- `PATCH /api/v1/admin/properties/:id`
+- `PATCH /api/v1/admin/properties/:id` — only the fields sent change. Send `null` or `""` to clear an optional field. The same goes for every other `PATCH` below.
 - `DELETE /api/v1/admin/properties/:id`
 - `PATCH /api/v1/admin/properties/:id/publish`
 - `PATCH /api/v1/admin/properties/:id/archive`
 - `PATCH /api/v1/admin/properties/:id/status` — Body `{ status }`.
 - Images (multipart `images`, JPEG/PNG/WEBP ≤5MB):
-  - `POST /api/v1/admin/properties/:propertyId/images`
+  - `POST /api/v1/admin/properties/:propertyId/images` — 413 when a file is too large, 503 when storage is not configured, 502 when the provider fails.
   - `PATCH /api/v1/admin/properties/:propertyId/images/reorder` — `{ orders: [{ id, sortOrder }] }`
   - `PATCH /api/v1/admin/properties/:propertyId/images/:imageId` — `{ altText?, isPrimary?, sortOrder? }`
   - `DELETE /api/v1/admin/properties/:propertyId/images/:imageId`
 
 ## Categories
-- Public: `GET /api/v1/categories`, `GET /api/v1/categories/:slug`, `GET /api/v1/categories/:slug/properties?page=&limit=`.
+- Public (counts include visible listings only): `GET /api/v1/categories`, `GET /api/v1/categories/:slug`, `GET /api/v1/categories/:slug/properties?page=&limit=`.
 - Admin: `GET /api/v1/admin/categories`, `POST /api/v1/admin/categories`, `PATCH /api/v1/admin/categories/:id`, `DELETE /api/v1/admin/categories/:id`, `PATCH /api/v1/admin/categories/:id/toggle`.
 
 ## Property types
@@ -50,19 +50,20 @@ Auth: `Authorization: Bearer <token>` (login also sets HTTP-only `accessToken` c
 - Admin: `GET /api/v1/admin/amenities`, `POST`, `PATCH /:id`, `DELETE /:id`.
 
 ## Locations
-- Public: `GET /api/v1/locations/divisions`, `GET /api/v1/locations/tree`, `GET /api/v1/locations/divisions/:divisionId/districts`, `GET /api/v1/locations/districts/:districtId/upazilas`, `GET /api/v1/locations/upazilas/:upazilaId/areas`, `GET /api/v1/locations/districts/:slug`.
+- Public: `GET /api/v1/locations/divisions`, `GET /api/v1/locations/tree` (districts carry `propertyCount`), `GET /api/v1/locations/divisions/:divisionId/districts`, `GET /api/v1/locations/districts/:districtId/upazilas`, `GET /api/v1/locations/upazilas/:upazilaId/areas`, `GET /api/v1/locations/districts/:slug`.
 - Admin: `POST/PATCH/DELETE /api/v1/admin/locations/divisions[/:id]`, `/districts`, `/upazilas`, `/areas`.
 
 ## Leads
-- Public (rate-limited): `POST /api/v1/leads` `{ propertyId?, name, phone, email?, message?, source? }`, `POST /api/v1/leads/whatsapp-click` `{ propertyId? }`.
+- Public (rate-limited): `POST /api/v1/leads` `{ propertyId?, name, phone, email?, message?, source? }`, `POST /api/v1/leads/whatsapp-click` `{ propertyId? }`. Both return only `{ id, createdAt }`.
 - Admin: `GET /api/v1/admin/leads?status=&propertyId=&page=&limit=`, `GET /:id`, `PATCH /:id/status` `{ status }`, `DELETE /:id`.
 
 ## Visit requests
-- Public: `POST /api/v1/visit-requests` `{ propertyId?, name, phone, email?, preferredDate?, preferredTime?, message? }`.
+- Public: `POST /api/v1/visit-requests` `{ propertyId?, name, phone, email?, preferredDate?, preferredTime?, message? }` → `{ id, createdAt }`.
 - Admin: `GET /api/v1/admin/visit-requests`, `GET /:id`, `PATCH /:id/status`, `DELETE /:id`.
 
 ## Homepage CMS
 - Public: `GET /api/v1/homepage` (enabled sections, ordered).
+- `buttonUrl` is a path such as `/contact` or a full `http(s)` address.
 - Admin: `GET /api/v1/admin/homepage`, `PATCH /api/v1/admin/homepage/sections/:sectionKey` `{ title?, subtitle?, description?, imageUrl?, buttonText?, buttonUrl?, isEnabled?, sortOrder? }`.
 
 ## Settings
@@ -90,4 +91,4 @@ Auth: `Authorization: Bearer <token>` (login also sets HTTP-only `accessToken` c
 - `GET|POST|PATCH|DELETE /api/v1/admin/admins*` — SUPER_ADMIN only.
 
 ## Errors
-- `400/401/403/404/409/422/429/500` with `{ success:false, message, errors? }`. Prisma `P2002→409`, `P2025→404`, `P2003→400`.
+- `400/401/403/404/409/413/422/429/500/502/503` with `{ success:false, message, errors? }`. Prisma `P2002→409`, `P2025→404`, `P2003→400`.

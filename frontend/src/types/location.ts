@@ -12,6 +12,8 @@ export interface District {
   divisionId: string;
   isActive: boolean;
   division?: Division;
+  /** Visible listings; present in the location tree only. */
+  propertyCount?: number;
   upazilas?: Upazila[];
 }
 export interface Upazila {
@@ -20,6 +22,7 @@ export interface Upazila {
   slug: string;
   districtId: string;
   isActive: boolean;
+  district?: District;
   areas?: Area[];
 }
 export interface Area {

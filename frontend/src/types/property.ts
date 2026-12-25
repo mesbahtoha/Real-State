@@ -33,6 +33,8 @@ export interface Property {
   facing?: string | null;
   yearBuilt?: number | null;
   address?: string | null;
+  latitude?: string | number | null;
+  longitude?: string | number | null;
   areaId?: string | null;
   isFeatured: boolean;
   isVerified: boolean;
@@ -47,7 +49,7 @@ export interface Property {
   propertyType?: PropertyType;
   area?: Area | null;
   images?: PropertyImage[];
-  amenities?: Array<{ amenity: Amenity } | Amenity>;
+  amenities?: Array<{ amenity: Amenity }>;
   _count?: { views: number; leads: number };
 }
 
@@ -77,24 +79,3 @@ export interface Amenity {
   icon?: string | null;
   isActive: boolean;
 }
-
-export type PropertyFilters = {
-  search?: string;
-  category?: string;
-  propertyType?: string;
-  purpose?: string;
-  division?: string;
-  district?: string;
-  upazila?: string;
-  area?: string;
-  minPrice?: string;
-  maxPrice?: string;
-  minArea?: string;
-  maxArea?: string;
-  bedrooms?: string;
-  bathrooms?: string;
-  featured?: string;
-  sort?: string;
-  page?: string;
-  limit?: string;
-};

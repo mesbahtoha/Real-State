@@ -1,50 +1,66 @@
 'use client';
 
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { settingsService } from '@/services/cms.service';
-import { apiErrorMessage } from '@/lib/axios';
-import { Button } from '@/components/ui/Button';
-import { Input } from '@/components/ui/Input';
-import { Textarea } from '@/components/ui/Textarea';
-import { ErrorState } from '@/components/ui/Feedback';
+import { AdminHeading, Panel, QueryView } from '@/components/admin/AdminKit';
+import { CrudPage } from '@/components/admin/CrudPage';
+import { RecordForm } from '@/components/admin/FormFields';
+import { settingsSchema, socialSchema } from '@/schemas/cms.schema';
+import { settingsService, socialService } from '@/services/cms.service';
 
-export default function AdminSettingsPage() {
+export default function SettingsAdminPage() {
   const qc = useQueryClient();
-  const query = useQuery({ queryKey: ['admin-settings'], queryFn: settingsService.public });
-  const [form, setForm] = useState<Record<string, any> | null>(null);
-  const current = form ?? query.data ?? {};
-  const update = useMutation({
-    mutationFn: () => settingsService.update(form ?? {}),
-    onSuccess: () => {
-      toast.success('Settings updated');
-      setForm(null);
-      qc.invalidateQueries({ queryKey: ['admin-settings'] });
-      qc.invalidateQueries({ queryKey: ['settings'] });
-    },
-    onError: (e) => toast.error(apiErrorMessage(e)),
-  });
-  if (query.isPending) return <p className="text-sm text-slate-500" role="status">Loading…</p>;
-  if (query.isError) return <ErrorState message="Unable to load settings." onRetry={() => query.refetch()} />;
-  const set = (k: string, v: string) => setForm({ ...current, [k]: v });
+  const query = useQuery({ queryKey: ['admin-settings'], queryFn: settingsService.get });
   return (
-    <div className="max-w-2xl space-y-4">
-      <h1 className="text-xl font-bold">Website Settings</h1>
-      <div className="space-y-3 rounded-xl border border-border bg-white p-4">
-        <Input label="Site Name" value={current.siteName ?? ''} onChange={(e) => set('siteName', e.target.value)} />
-        <Input label="Logo URL" value={current.logoUrl ?? ''} onChange={(e) => set('logoUrl', e.target.value)} />
-        <Input label="Site Title" value={current.siteTitle ?? ''} onChange={(e) => set('siteTitle', e.target.value)} />
-        <Textarea label="Site Description" value={current.siteDescription ?? ''} onChange={(e) => set('siteDescription', e.target.value)} />
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Input label="Phone" value={current.phone ?? ''} onChange={(e) => set('phone', e.target.value)} />
-          <Input label="WhatsApp" value={current.whatsappNumber ?? ''} onChange={(e) => set('whatsappNumber', e.target.value)} />
-          <Input label="Email" value={current.email ?? ''} onChange={(e) => set('email', e.target.value)} />
-          <Input label="Opening Hours" value={current.openingHours ?? ''} onChange={(e) => set('openingHours', e.target.value)} />
-        </div>
-        <Input label="Address" value={current.address ?? ''} onChange={(e) => set('address', e.target.value)} />
-        <Button loading={update.isPending} disabled={!form} onClick={() => update.mutate()}>Save Settings</Button>
+    <>
+      <AdminHeading title="Settings" description="Your name and contact details, used across the site. Changes appear within a minute." />
+      <QueryView query={query}>
+        {(settings) => (
+          <Panel className="max-w-2xl">
+            <RecordForm
+              schema={settingsSchema}
+              values={settings}
+              submitLabel="Save changes"
+              fields={[
+                { name: 'siteName', label: 'Business name' },
+                { name: 'siteTitle', label: 'Site title', hint: 'Shown in the browser tab on pages without their own title.' },
+                { name: 'siteDescription', label: 'About the business', kind: 'textarea' },
+                { name: 'phone', label: 'Phone' },
+                { name: 'whatsappNumber', label: 'WhatsApp number', hint: 'Turns on the WhatsApp buttons.' },
+                { name: 'email', label: 'Email', kind: 'email' },
+                { name: 'address', label: 'Office address', kind: 'textarea' },
+                { name: 'openingHours', label: 'Opening hours' },
+                { name: 'logoUrl', label: 'Logo address', kind: 'url', hint: 'Upload it in Media, then copy its address here.' },
+                { name: 'faviconUrl', label: 'Browser icon address', kind: 'url' },
+              ]}
+              onSave={async (payload) => {
+                await settingsService.update(payload);
+                toast.success('Saved changes');
+                await qc.invalidateQueries({ queryKey: ['admin-settings'] });
+              }}
+            />
+          </Panel>
+        )}
+      </QueryView>
+      <div className="mt-12">
+        <CrudPage
+          title="Social links"
+          noun="link"
+          queryKey="admin-social-links"
+          service={socialService}
+          schema={socialSchema}
+          nameOf={(s) => s.platform}
+          fields={[
+            { name: 'platform', label: 'Platform', required: true },
+            { name: 'url', label: 'Address', kind: 'url', required: true },
+            { name: 'sortOrder', label: 'Position', kind: 'number', hint: 'Lower numbers come first.' },
+          ]}
+          columns={[
+            { header: 'Platform', render: (s) => <span className="font-semibold capitalize">{s.platform}</span> },
+            { header: 'Address', render: (s) => <span className="break-all text-ink-soft">{s.url}</span> },
+          ]}
+        />
       </div>
-    </div>
+    </>
   );
 }

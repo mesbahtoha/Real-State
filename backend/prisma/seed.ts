@@ -90,26 +90,34 @@ async function main() {
     }
   }
 
-  // Homepage sections
+  // Homepage sections. Without a title the site uses its own standard heading.
   const sections = [
-    { sectionKey: 'hero', title: 'Find Your Dream Property', subtitle: 'Trusted real estate in Bangladesh', sortOrder: 1 },
-    { sectionKey: 'featured-properties', title: 'Featured Properties', sortOrder: 2 },
-    { sectionKey: 'categories', title: 'Browse by Category', sortOrder: 3 },
-    { sectionKey: 'locations', title: 'Popular Locations', sortOrder: 4 },
-    { sectionKey: 'why-us', title: 'Why Choose Us', sortOrder: 5 },
-    { sectionKey: 'latest-properties', title: 'Latest Properties', sortOrder: 6 },
-    { sectionKey: 'statistics', title: 'Our Achievements', sortOrder: 7 },
-    { sectionKey: 'testimonials', title: 'What Clients Say', sortOrder: 8 },
-    { sectionKey: 'faq', title: 'Frequently Asked Questions', sortOrder: 9 },
-    { sectionKey: 'cta', title: 'Ready to Find Your Property?', buttonText: 'Contact Us', buttonUrl: '/contact', sortOrder: 10 },
+    'hero', 'featured-properties', 'categories', 'locations', 'why-us',
+    'latest-properties', 'statistics', 'testimonials', 'faq', 'cta',
   ];
-  for (const s of sections) {
-    await prisma.homepageSection.upsert({
-      where: { sectionKey: s.sectionKey },
-      update: {},
-      create: s,
-    });
+  for (const [i, sectionKey] of sections.entries()) {
+    await prisma.homepageSection.upsert({ where: { sectionKey }, update: {}, create: { sectionKey, sortOrder: i + 1 } });
   }
+  // Earlier versions seeded these headings. Clear them only where nobody has edited them.
+  const oldTitles: Record<string, string> = {
+    hero: 'Find Your Dream Property',
+    'featured-properties': 'Featured Properties',
+    categories: 'Browse by Category',
+    locations: 'Popular Locations',
+    'why-us': 'Why Choose Us',
+    'latest-properties': 'Latest Properties',
+    statistics: 'Our Achievements',
+    testimonials: 'What Clients Say',
+    faq: 'Frequently Asked Questions',
+    cta: 'Ready to Find Your Property?',
+  };
+  for (const [sectionKey, title] of Object.entries(oldTitles)) {
+    await prisma.homepageSection.updateMany({ where: { sectionKey, title }, data: { title: null } });
+  }
+  await prisma.homepageSection.updateMany({
+    where: { sectionKey: 'hero', subtitle: 'Trusted real estate in Bangladesh' },
+    data: { subtitle: null },
+  });
 
   // Website settings (singleton-ish: keep first row)
   const existingSettings = await prisma.websiteSetting.findFirst();
@@ -117,8 +125,8 @@ async function main() {
     await prisma.websiteSetting.create({
       data: {
         siteName: 'Real Estate',
-        siteTitle: 'Real Estate — Find Your Dream Property',
-        siteDescription: 'Browse verified properties across Bangladesh.',
+        siteTitle: 'Flats, houses, land and offices across Bangladesh',
+        siteDescription: 'Flats, houses, land and commercial space across Bangladesh.',
         phone: '8801000000000',
         whatsappNumber: process.env.WHATSAPP_NUMBER ?? '8801000000000',
         email: 'info@example.com',

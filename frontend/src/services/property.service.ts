@@ -1,6 +1,6 @@
 import { api } from '@/lib/axios';
 import type { PaginatedResponse, ApiResponse } from '@/types/api';
-import type { Property, PropertyFilters, PropertyImage } from '@/types/property';
+import type { Property, PropertyImage } from '@/types/property';
 
 function qs(params: Record<string, unknown>): string {
   const sp = new URLSearchParams();
@@ -12,26 +12,6 @@ function qs(params: Record<string, unknown>): string {
 }
 
 export const propertyService = {
-  async list(filters: PropertyFilters = {}): Promise<PaginatedResponse<Property>> {
-    const { data } = await api.get<PaginatedResponse<Property>>(`/properties${qs(filters)}`);
-    return data;
-  },
-  async getBySlug(slug: string): Promise<Property> {
-    const { data } = await api.get<ApiResponse<Property>>(`/properties/${slug}`);
-    return data.data;
-  },
-  async featured(limit = 8): Promise<Property[]> {
-    const { data } = await api.get<ApiResponse<Property[]>>(`/properties/featured?limit=${limit}`);
-    return data.data;
-  },
-  async latest(limit = 8): Promise<Property[]> {
-    const { data } = await api.get<ApiResponse<Property[]>>(`/properties/latest?limit=${limit}`);
-    return data.data;
-  },
-  async similar(slug: string): Promise<Property[]> {
-    const { data } = await api.get<ApiResponse<Property[]>>(`/properties/${slug}/similar`);
-    return data.data;
-  },
   async recordView(propertyId: string): Promise<void> {
     try {
       await api.post(`/properties/${propertyId}/view`);
@@ -68,13 +48,10 @@ export const propertyService = {
   async setStatus(id: string, status: string): Promise<void> {
     await api.patch(`/admin/properties/${id}/status`, { status });
   },
-  async uploadImages(propertyId: string, files: File[], altText?: string): Promise<PropertyImage[]> {
+  async uploadImages(propertyId: string, files: File[]): Promise<PropertyImage[]> {
     const fd = new FormData();
     files.forEach((f) => fd.append('images', f));
-    if (altText) fd.append('altText', altText);
-    const { data } = await api.post<ApiResponse<PropertyImage[]>>(`/admin/properties/${propertyId}/images`, fd, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    });
+    const { data } = await api.post<ApiResponse<PropertyImage[]>>(`/admin/properties/${propertyId}/images`, fd);
     return data.data;
   },
   async deleteImage(propertyId: string, imageId: string): Promise<void> {

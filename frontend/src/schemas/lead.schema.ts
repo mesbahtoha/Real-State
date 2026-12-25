@@ -1,23 +1,27 @@
 import { z } from 'zod';
+import { blankableEmail, blankableText, phone } from './fields';
 
-const phone = z.string().regex(/^[+\d][\d\s-]{6,20}$/, 'Valid phone number is required');
-
-export const leadSchema = z.object({
-  propertyId: z.string().min(1).optional(),
-  name: z.string().min(2, 'Name is required').max(100),
+const person = {
+  name: z.string().trim().min(2, 'Enter your name').max(100),
   phone,
-  email: z.string().email().optional().or(z.literal('')),
-  message: z.string().max(2000).optional(),
-});
-export type LeadInput = z.infer<typeof leadSchema>;
+  message: blankableText(2000),
+};
+
+export const leadSchema = z.object({ ...person, email: blankableEmail() });
 
 export const visitSchema = z.object({
-  propertyId: z.string().min(1).optional(),
-  name: z.string().min(2, 'Name is required').max(100),
-  phone,
-  email: z.string().email().optional().or(z.literal('')),
-  preferredDate: z.string().optional(),
-  preferredTime: z.string().max(50).optional(),
-  message: z.string().max(2000).optional(),
+  ...person,
+  preferredDate: z.preprocess(
+    (v) => v || null,
+    z
+      .string()
+      .refine((d) => d >= todayInDhaka(), 'Choose today or a later date')
+      .nullable()
+  ),
+  preferredTime: blankableText(50),
 });
-export type VisitInput = z.infer<typeof visitSchema>;
+
+/** YYYY-MM-DD in Bangladesh, whatever the visitor's own time zone. */
+export function todayInDhaka(): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dhaka' }).format(new Date());
+}

@@ -6,6 +6,11 @@ const server = createApp().listen(env.port, () => {
   console.log(`Real Estate API running on port ${env.port} [${env.nodeEnv}]`);
 });
 
+// Longer than the idle timeout of proxies and load balancers (usually 60 s). With Node's default of 5 s
+// a proxy can reuse a connection at the moment it is being closed, and the visitor gets an error.
+server.keepAliveTimeout = 65_000;
+server.headersTimeout = 66_000;
+
 function shutdown(signal: string) {
   console.log(`${signal} received, shutting down`);
   server.close(async () => {

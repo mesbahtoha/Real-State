@@ -1,27 +1,35 @@
 'use client';
 
-import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { useEffect, type ReactNode } from 'react';
+import axios from 'axios';
+import { LoaderCircle } from 'lucide-react';
+import { ErrorState } from '@/components/ui/Feedback';
 import { useSessionQuery } from '@/features/auth/useAuth';
-import { useAuthStore } from '@/stores/auth.store';
+import { apiErrorMessage } from '@/lib/axios';
 
-export function AdminGuard({ children }: { children: React.ReactNode }) {
+/** Hides the admin screens until the session is known. The API checks every request itself. */
+export function AdminGuard({ children }: { children: ReactNode }) {
   const router = useRouter();
-  const setAdmin = useAuthStore((s) => s.setAdmin);
-  const clearAuth = useAuthStore((s) => s.clearAuth);
-  const query = useSessionQuery(true);
+  const { data, error, isPending, refetch } = useSessionQuery();
+  const signedOut = axios.isAxiosError(error) && error.response?.status === 401;
 
   useEffect(() => {
-    if (query.data) setAdmin(query.data);
-    else if (query.isError) {
-      clearAuth();
-      router.replace('/admin/login');
-    }
-  }, [query.data, query.isError, setAdmin, clearAuth, router]);
+    if (signedOut) router.replace('/admin/login');
+  }, [signedOut, router]);
 
-  if (query.isPending) {
-    return <div className="flex min-h-screen items-center justify-center text-sm text-slate-500" role="status">Checking session…</div>;
+  if (data) return children;
+  if (isPending || signedOut) {
+    return (
+      <div role="status" className="flex min-h-dvh items-center justify-center gap-3 text-ink-soft">
+        <LoaderCircle className="h-5 w-5 animate-spin" aria-hidden="true" /> Checking your session
+      </div>
+    );
   }
-  if (query.isError) return null;
-  return <>{children}</>;
+  // The API is down, which says nothing about whether the admin is signed in.
+  return (
+    <div className="mx-auto max-w-lg px-5 py-24">
+      <ErrorState message={apiErrorMessage(error)} onRetry={() => refetch()} />
+    </div>
+  );
 }

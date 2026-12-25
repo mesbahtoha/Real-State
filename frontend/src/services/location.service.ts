@@ -19,13 +19,13 @@ export const locationService = {
     const { data } = await api.get<ApiResponse<Area[]>>(`/locations/upazilas/${upazilaId}/areas`);
     return data.data;
   },
-  async districtBySlug(slug: string): Promise<District> {
-    const { data } = await api.get<ApiResponse<District>>(`/locations/districts/${slug}`);
-    return data.data;
-  },
   // admin
   async createDivision(name: string) {
     const { data } = await api.post<ApiResponse<Division>>('/admin/locations/divisions', { name });
+    return data.data;
+  },
+  async updateDivision(id: string, payload: Record<string, unknown>) {
+    const { data } = await api.patch<ApiResponse<Division>>(`/admin/locations/divisions/${id}`, payload);
     return data.data;
   },
   async deleteDivision(id: string) {
@@ -35,6 +35,10 @@ export const locationService = {
     const { data } = await api.post<ApiResponse<District>>('/admin/locations/districts', payload);
     return data.data;
   },
+  async updateDistrict(id: string, payload: Record<string, unknown>) {
+    const { data } = await api.patch<ApiResponse<District>>(`/admin/locations/districts/${id}`, payload);
+    return data.data;
+  },
   async deleteDistrict(id: string) {
     await api.delete(`/admin/locations/districts/${id}`);
   },
@@ -42,11 +46,19 @@ export const locationService = {
     const { data } = await api.post<ApiResponse<Upazila>>('/admin/locations/upazilas', payload);
     return data.data;
   },
+  async updateUpazila(id: string, payload: Record<string, unknown>) {
+    const { data } = await api.patch<ApiResponse<Upazila>>(`/admin/locations/upazilas/${id}`, payload);
+    return data.data;
+  },
   async deleteUpazila(id: string) {
     await api.delete(`/admin/locations/upazilas/${id}`);
   },
   async createArea(payload: Record<string, unknown>) {
     const { data } = await api.post<ApiResponse<Area>>('/admin/locations/areas', payload);
+    return data.data;
+  },
+  async updateArea(id: string, payload: Record<string, unknown>) {
+    const { data } = await api.patch<ApiResponse<Area>>(`/admin/locations/areas/${id}`, payload);
     return data.data;
   },
   async deleteArea(id: string) {

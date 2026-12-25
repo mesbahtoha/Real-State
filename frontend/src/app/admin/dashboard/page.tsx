@@ -1,60 +1,89 @@
 'use client';
 
-import { useDashboardQuery, useAnalyticsOverviewQuery } from '@/features/analytics/useDashboard';
-import { Card } from '@/components/ui/Card';
-import { Skeleton } from '@/components/ui/Card';
-import { ErrorState } from '@/components/ui/Feedback';
+import { useQuery } from '@tanstack/react-query';
+import Link from 'next/link';
+import { AdminHeading, DataTable, Panel, QueryView } from '@/components/admin/AdminKit';
+import { StatusBadge } from '@/components/admin/StatusBadge';
+import { ButtonLink } from '@/components/ui/Button';
+import { plural } from '@/lib/utils';
+import { analyticsService } from '@/services/analytics.service';
+
+const ROOT = '/admin/dashboard';
 
 export default function DashboardPage() {
-  const dash = useDashboardQuery();
-  const overview = useAnalyticsOverviewQuery();
-
-  if (dash.isPending) {
-    return (
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" aria-label="Loading dashboard">
-        {Array.from({ length: 8 }).map((_, i) => (
-          <Skeleton key={i} className="h-24" />
-        ))}
-      </div>
-    );
-  }
-  if (dash.isError) return <ErrorState message="Unable to load dashboard." onRetry={() => dash.refetch()} />;
-  const d = dash.data as any;
-
-  const cards: Array<{ label: string; value: number | string }> = [
-    { label: 'Total Properties', value: d.properties.total },
-    { label: 'Published', value: d.properties.published },
-    { label: 'Draft', value: d.properties.draft },
-    { label: 'Sold', value: d.properties.sold },
-    { label: 'Rented', value: d.properties.rented },
-    { label: 'Featured', value: d.properties.featured },
-    { label: 'Total Leads', value: d.leads.total },
-    { label: 'New Leads', value: d.leads.new },
-    { label: 'Pending Visits', value: d.visitRequests.pending },
-    { label: 'Confirmed Visits', value: d.visitRequests.confirmed },
-  ];
-
+  const dashboard = useQuery({ queryKey: ['dashboard'], queryFn: analyticsService.dashboard });
+  const top = useQuery({ queryKey: ['top-properties'], queryFn: analyticsService.topProperties });
   return (
-    <div className="space-y-6">
-      <h1 className="text-xl font-bold">Dashboard</h1>
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
-        {cards.map((c) => (
-          <Card key={c.label} className="p-4">
-            <p className="text-xs text-slate-500">{c.label}</p>
-            <p className="mt-1 text-2xl font-bold">{c.value}</p>
-          </Card>
-        ))}
+    <>
+      <AdminHeading title="Overview">
+        <ButtonLink href={`${ROOT}/properties/new`}>Add property</ButtonLink>
+      </AdminHeading>
+      <div className="space-y-6">
+        <QueryView query={dashboard}>
+          {(d) => (
+            <>
+              <Panel title="Waiting for you">
+                <ul className="grid gap-3 sm:grid-cols-3">
+                  <Todo href={`${ROOT}/leads`} n={d.leads.new} text={d.leads.new === 1 ? 'new inquiry to answer' : 'new inquiries to answer'} />
+                  <Todo href={`${ROOT}/visit-requests`} n={d.visitRequests.pending} text={d.visitRequests.pending === 1 ? 'visit to confirm' : 'visits to confirm'} />
+                  <Todo href={`${ROOT}/properties?status=DRAFT`} n={d.properties.draft} text={d.properties.draft === 1 ? 'draft to finish' : 'drafts to finish'} />
+                </ul>
+              </Panel>
+              <div className="grid gap-6 lg:grid-cols-3">
+                <Totals title="Properties" total={d.properties.total} rows={[['Published', d.properties.published], ['Featured', d.properties.featured], ['Sold', d.properties.sold], ['Rented', d.properties.rented]]} />
+                <Totals title="Inquiries" total={d.leads.total} rows={[['New', d.leads.new], ['Contacted', d.leads.contacted], ['Closed', d.leads.closed]]} />
+                <Totals title="Visit requests" total={d.visitRequests.total} rows={[['Pending', d.visitRequests.pending], ['Confirmed', d.visitRequests.confirmed], ['Completed', d.visitRequests.completed]]} />
+              </div>
+            </>
+          )}
+        </QueryView>
+        <div>
+          <h2 className="mb-3 font-display text-lg font-semibold">
+            Most viewed properties
+          </h2>
+          <QueryView query={top}>
+            {(rows) => (
+              <DataTable
+                label="Most viewed properties"
+                rows={rows}
+                empty="Views are counted once a listing is published."
+                columns={[
+                  { header: 'Property', render: (p) => <Link href={`${ROOT}/properties/${p.id}/edit`} className="link">{p.title}</Link> },
+                  { header: 'Status', render: (p) => <StatusBadge status={p.status} /> },
+                  { header: 'Views', render: (p) => p._count.views },
+                  { header: 'Inquiries', render: (p) => p._count.leads },
+                ]}
+              />
+            )}
+          </QueryView>
+        </div>
       </div>
-      {overview.data && (
-        <Card className="p-4">
-          <h2 className="font-semibold">Overview</h2>
-          <dl className="mt-2 grid grid-cols-2 gap-2 text-sm md:grid-cols-3">
-            <div><dt className="text-slate-500">Published properties</dt><dd className="font-bold">{overview.data.publishedProperties}</dd></div>
-            <div><dt className="text-slate-500">Total leads</dt><dd className="font-bold">{overview.data.totalLeads}</dd></div>
-            <div><dt className="text-slate-500">Visit requests</dt><dd className="font-bold">{overview.data.totalVisitRequests}</dd></div>
-          </dl>
-        </Card>
-      )}
-    </div>
+    </>
+  );
+}
+
+function Todo({ href, n, text }: { href: string; n: number; text: string }) {
+  return (
+    <li>
+      <Link href={href} className={`flex h-full items-baseline gap-3 rounded-md px-4 py-3 ${n ? 'bg-sun hover:bg-sun-dark' : 'bg-mist text-ink-soft hover:bg-mist-deep'}`}>
+        <span className="display text-3xl">{n}</span>
+        <span className="font-medium">{text}</span>
+      </Link>
+    </li>
+  );
+}
+
+function Totals({ title, total, rows }: { title: string; total: number; rows: Array<[string, number]> }) {
+  return (
+    <Panel title={title} description={plural(total, 'in total', 'in total')}>
+      <dl className="divide-y divide-line">
+        {rows.map(([label, n]) => (
+          <div key={label} className="flex justify-between py-2">
+            <dt>{label}</dt>
+            <dd className="font-semibold">{n}</dd>
+          </div>
+        ))}
+      </dl>
+    </Panel>
   );
 }

@@ -1,35 +1,70 @@
 import type { Metadata } from 'next';
+import { ButtonLink } from '@/components/ui/Button';
+import { PageIntro } from '@/components/ui/Feedback';
+import { getSettings, pageMetadata, siteName } from '@/lib/server-api';
+import { formatPhone, phoneHref } from '@/lib/utils';
 
-export const metadata: Metadata = { title: 'About', description: 'About our real estate company.' };
+export const revalidate = 60;
+export const generateMetadata = (): Promise<Metadata> =>
+  pageMetadata('about', '/about', { title: 'About us', description: 'Who we are and how we help you buy, rent and lease property.' });
 
-const base = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:5000/api/v1';
+const STEPS = [
+  ['You search or tell us what you need', 'Filter listings yourself, or send a message with your area and budget.'],
+  ['You visit', 'Choose a day and time on the listing. We call you to confirm it.'],
+  ['You decide', 'Ask for more details or make an offer, and we take it to the owner.'],
+];
 
 export default async function AboutPage() {
-  let settings: any = {};
-  try {
-    const r = await fetch(`${base}/settings`, { next: { revalidate: 600 } });
-    if (r.ok) settings = (await r.json()).data ?? {};
-  } catch {
-    settings = {};
-  }
+  const [settings, name] = await Promise.all([getSettings(), siteName()]);
   return (
-    <div className="mx-auto max-w-4xl px-4 py-10">
-      <h1 className="text-2xl font-bold">{settings.siteTitle ?? 'About Us'}</h1>
-      <p className="mt-3 leading-7 text-slate-600">{settings.siteDescription ?? 'We help you find verified properties across Bangladesh.'}</p>
-      <div className="mt-6 grid gap-4 sm:grid-cols-2">
-        <div className="rounded-xl border border-border bg-white p-5">
-          <h2 className="font-semibold">Our Mission</h2>
-          <p className="mt-1 text-sm text-slate-500">Verified listings, transparent pricing, trusted service.</p>
-        </div>
-        <div className="rounded-xl border border-border bg-white p-5">
-          <h2 className="font-semibold">Contact</h2>
-          <ul className="mt-1 space-y-1 text-sm text-slate-600">
-            {settings.phone && <li>Phone: <a href={`tel:${settings.phone}`} className="text-primary">{settings.phone}</a></li>}
-            {settings.email && <li>Email: <a href={`mailto:${settings.email}`} className="text-primary">{settings.email}</a></li>}
-            {settings.address && <li>Address: {settings.address}</li>}
-          </ul>
-        </div>
+    <>
+      <PageIntro title={`About ${name}`}>{settings.siteDescription || 'We help people find flats, houses, land and commercial space across Bangladesh.'}</PageIntro>
+      <div className="page grid gap-14 py-14 lg:grid-cols-[1.6fr_1fr]">
+        <section aria-labelledby="how">
+          <h2 id="how" className="display text-title">
+            How it works
+          </h2>
+          <ol className="mt-6 space-y-8">
+            {STEPS.map(([title, text], i) => (
+              <li key={title} className="flex gap-5">
+                <span className="display flex h-11 w-11 shrink-0 items-center justify-center rounded-md bg-sun text-xl" aria-hidden="true">
+                  {i + 1}
+                </span>
+                <div>
+                  <h3 className="text-xl font-semibold">{title}</h3>
+                  <p className="mt-1 max-w-lg text-ink-soft">{text}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </section>
+        <section aria-labelledby="office" className="self-start rounded-lg bg-mist p-6">
+          <h2 id="office" className="display text-2xl">
+            Office
+          </h2>
+          <address className="mt-4 space-y-2 not-italic">
+            {settings.address && <p>{settings.address}</p>}
+            {settings.openingHours && <p>{settings.openingHours}</p>}
+            {settings.phone && (
+              <p>
+                <a className="link" href={phoneHref(settings.phone)}>
+                  {formatPhone(settings.phone)}
+                </a>
+              </p>
+            )}
+            {settings.email && (
+              <p>
+                <a className="link" href={`mailto:${settings.email}`}>
+                  {settings.email}
+                </a>
+              </p>
+            )}
+          </address>
+          <ButtonLink href="/contact" className="mt-6">
+            Contact us
+          </ButtonLink>
+        </section>
       </div>
-    </div>
+    </>
   );
 }

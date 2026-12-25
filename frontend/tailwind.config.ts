@@ -5,28 +5,24 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        primary: {
-          50: '#eef6ff',
-          100: '#d9eaff',
-          500: '#0e63c9',
-          600: '#0b52a8',
-          700: '#0a4488',
-          DEFAULT: '#0e63c9',
-          foreground: '#ffffff',
-        },
-        secondary: { DEFAULT: '#0f172a', foreground: '#ffffff' },
-        background: '#ffffff',
-        surface: '#f8fafc',
-        foreground: '#0f172a',
-        muted: { DEFAULT: '#f1f5f9', foreground: '#64748b' },
-        border: '#e2e8f0',
-        success: '#16a34a',
-        warning: '#d97706',
-        danger: '#dc2626',
+        // Named after what they are drawn from: pond water, morning mist, and Dhaka's flowering street trees.
+        ink: { DEFAULT: '#12302E', soft: '#47615E' },
+        pond: { DEFAULT: '#17695E', dark: '#0F4F47', light: '#D6E8E2' },
+        mist: { DEFAULT: '#EDF4F1', deep: '#DEEAE5' },
+        sun: { DEFAULT: '#F8BD1C', dark: '#E9AA00', light: '#FEF0C4' },
+        flame: { DEFAULT: '#BE3519', light: '#FBE3DC' },
+        jarul: { DEFAULT: '#6D4E97', light: '#E9E1F3' },
+        line: '#C8D9D3',
       },
       fontFamily: {
-        sans: ['Inter', 'Plus Jakarta Sans', 'system-ui', 'sans-serif'],
+        sans: ['var(--font-body)', 'system-ui', 'sans-serif'],
+        display: ['var(--font-display)', 'var(--font-body)', 'system-ui', 'sans-serif'],
       },
+      fontSize: {
+        hero: ['clamp(2.5rem, 1.5rem + 3.6vw, 4.25rem)', { lineHeight: '0.98', letterSpacing: '-0.02em' }],
+        title: ['clamp(1.75rem, 1.35rem + 1.6vw, 2.75rem)', { lineHeight: '1.06', letterSpacing: '-0.015em' }],
+      },
+      maxWidth: { page: '80rem' },
     },
   },
   plugins: [],

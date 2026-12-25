@@ -1,5 +1,7 @@
 import { redirect } from 'next/navigation';
 
-export default function AreaPage({ params }: { params: { district: string; area: string } }) {
-  redirect(`/properties?district=${params.district}&area=${params.area}`);
+/** Short address for one area; the results page does the work. */
+export default async function AreaPage({ params }: { params: Promise<{ district: string; area: string }> }) {
+  const { district, area } = await params;
+  redirect(`/properties?${new URLSearchParams({ district, area })}`);
 }

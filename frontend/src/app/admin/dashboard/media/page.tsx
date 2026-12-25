@@ -1,71 +1,115 @@
 'use client';
 
-import { useState } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useRef, useState } from 'react';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Copy, Trash2, Upload } from 'lucide-react';
 import { toast } from 'sonner';
-import { mediaService } from '@/services/cms.service';
-import { apiErrorMessage } from '@/lib/axios';
+import { AdminHeading, Pager, QueryView } from '@/components/admin/AdminKit';
 import { Button } from '@/components/ui/Button';
-import { ErrorState } from '@/components/ui/Feedback';
+import { ConfirmDialog } from '@/components/ui/Dialog';
+import { EmptyState } from '@/components/ui/Feedback';
+import { SmartImage } from '@/components/ui/SmartImage';
+import { apiErrorMessage } from '@/lib/axios';
+import { prepareImage } from '@/lib/image';
+import { plural } from '@/lib/utils';
+import { mediaService } from '@/services/cms.service';
+import type { MediaItem } from '@/types/settings';
 
-export default function AdminMediaPage() {
+export default function MediaAdminPage() {
   const qc = useQueryClient();
+  const picker = useRef<HTMLInputElement>(null);
   const [page, setPage] = useState(1);
-  const query = useQuery({ queryKey: ['admin-media', page], queryFn: () => mediaService.adminList(page, 24) });
-  const [files, setFiles] = useState<FileList | null>(null);
-  const upload = useMutation({
-    mutationFn: () => mediaService.upload(Array.from(files ?? [])),
-    onSuccess: () => {
-      toast.success('Uploaded');
-      setFiles(null);
-      qc.invalidateQueries({ queryKey: ['admin-media'] });
-    },
-    onError: (e) => toast.error(apiErrorMessage(e)),
-  });
+  const [deleting, setDeleting] = useState<MediaItem | null>(null);
+  const [progress, setProgress] = useState<string | null>(null);
+  const query = useQuery({ queryKey: ['admin-media', page], queryFn: () => mediaService.adminList(page), placeholderData: keepPreviousData });
+  const refresh = () => qc.invalidateQueries({ queryKey: ['admin-media'] });
+
+  const upload = async (files: File[]) => {
+    let done = 0;
+    try {
+      // One request per file keeps each within the size limit of serverless hosts.
+      for (const file of files) {
+        setProgress(`Uploading ${done + 1} of ${files.length}`);
+        await mediaService.upload([await prepareImage(file)]);
+        done++;
+      }
+      toast.success(`Uploaded ${plural(done, 'image')}`);
+    } catch (e) {
+      toast.error(`${done ? `Uploaded ${done} of ${files.length}. ` : ''}${apiErrorMessage(e)}`);
+    } finally {
+      setProgress(null);
+      if (picker.current) picker.current.value = '';
+      await refresh();
+    }
+  };
   const remove = useMutation({
-    mutationFn: (id: string) => mediaService.remove(id),
+    mutationFn: (m: MediaItem) => mediaService.remove(m.id),
     onSuccess: () => {
-      toast.success('Deleted');
-      qc.invalidateQueries({ queryKey: ['admin-media'] });
+      toast.success('Deleted image');
+      return refresh();
     },
     onError: (e) => toast.error(apiErrorMessage(e)),
+    onSettled: () => setDeleting(null),
   });
 
   return (
-    <div className="space-y-4">
-      <h1 className="text-xl font-bold">Media Library</h1>
-      <div className="flex flex-col gap-2 rounded-xl border border-border bg-white p-4 sm:flex-row sm:items-center">
-        <label htmlFor="media-files" className="text-sm font-medium">Upload files</label>
-        <input id="media-files" type="file" multiple accept="image/*" onChange={(e) => setFiles(e.target.files)} className="text-sm" />
-        <Button disabled={!files?.length} loading={upload.isPending} onClick={() => upload.mutate()}>Upload</Button>
-      </div>
-      {query.isPending && <p className="text-sm text-slate-500" role="status">Loading…</p>}
-      {query.isError && <ErrorState message="Unable to load media." onRetry={() => query.refetch()} />}
-      {query.data && (
-        <>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {query.data.data.map((m: any) => (
-              <div key={m.id} className="overflow-hidden rounded-xl border border-border bg-white">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={m.url} alt={m.name} className="aspect-square w-full object-cover" loading="lazy" />
-                <div className="space-y-1 p-2">
-                  <p className="truncate text-xs font-medium">{m.name}</p>
-                  <div className="flex gap-1">
-                    <button className="rounded-md border border-border px-2 py-0.5 text-xs" onClick={() => { navigator.clipboard.writeText(m.url); toast.success('URL copied'); }}>Copy URL</button>
-                    <button className="rounded-md border border-red-200 px-2 py-0.5 text-xs text-danger" onClick={() => { if (confirm('Delete this media?')) remove.mutate(m.id); }}>Delete</button>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-          {!query.data.data.length && <p className="text-sm text-slate-500">No media yet.</p>}
-          <div className="flex justify-center gap-2">
-            <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</Button>
-            <span className="text-sm">Page {page}</span>
-            <Button variant="outline" size="sm" disabled={page >= (query.data.meta?.totalPages ?? 1)} onClick={() => setPage(page + 1)}>Next</Button>
-          </div>
-        </>
-      )}
-    </div>
+    <>
+      <AdminHeading title="Media" description="Images for categories, your logo and sharing previews. Listing photos are added on the listing itself.">
+        <input ref={picker} type="file" accept="image/jpeg,image/png,image/webp" multiple className="sr-only" tabIndex={-1} aria-label="Choose images" onChange={(e) => e.target.files?.length && upload(Array.from(e.target.files))} />
+        <Button loading={!!progress} onClick={() => picker.current?.click()}>
+          {!progress && <Upload className="h-4 w-4" aria-hidden="true" />} {progress ?? 'Upload images'}
+        </Button>
+      </AdminHeading>
+      <QueryView query={query}>
+        {({ data, meta }) =>
+          data.length ? (
+            <>
+              <ul className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-5">
+                {data.map((m) => (
+                  <li key={m.id} className="overflow-hidden rounded-lg border border-line bg-white">
+                    <div className="relative aspect-[4/3] bg-mist-deep">
+                      <SmartImage src={m.url} alt={m.name} fill sizes="260px" className="object-contain" />
+                    </div>
+                    <p className="truncate px-3 pt-2 text-sm" title={m.name}>
+                      {m.name}
+                    </p>
+                    <div className="flex justify-between p-1">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() =>
+                          navigator.clipboard.writeText(m.url).then(
+                            () => toast.success('Copied address'),
+                            () => toast.error('Your browser blocked copying')
+                          )
+                        }
+                      >
+                        <Copy className="h-4 w-4" aria-hidden="true" /> Copy address
+                      </Button>
+                      <Button variant="ghost" size="sm" className="text-flame" aria-label={`Delete ${m.name}`} onClick={() => setDeleting(m)}>
+                        <Trash2 className="h-4 w-4" aria-hidden="true" />
+                      </Button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              <Pager meta={meta} onChange={setPage} />
+            </>
+          ) : (
+            <EmptyState title="No images yet" description="Upload JPEG, PNG or WebP files. Large photos are made smaller for you." />
+          )
+        }
+      </QueryView>
+      <ConfirmDialog
+        open={!!deleting}
+        danger
+        title="Delete image"
+        description="Any page that uses this image will lose it. This cannot be undone."
+        confirmLabel="Delete image"
+        loading={remove.isPending}
+        onCancel={() => setDeleting(null)}
+        onConfirm={() => deleting && remove.mutate(deleting)}
+      />
+    </>
   );
 }

@@ -6,23 +6,64 @@
   color-scheme: light;
 }
 
-html {
-  scroll-behavior: smooth;
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-white font-sans text-base text-ink antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  :focus-visible {
+    outline: 3px solid theme('colors.pond.DEFAULT');
+    outline-offset: 2px;
+    border-radius: 2px;
+  }
+  dialog {
+    color: inherit;
+  }
+  dialog::backdrop {
+    background: rgb(18 48 46 / 0.55);
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
 }
 
-body {
-  @apply bg-background text-foreground antialiased;
+@layer components {
+  /* Anek Bangla is variable in width: headlines use its wide end. */
+  .display {
+    @apply font-display font-semibold;
+    font-stretch: 115%;
+  }
+  .page {
+    @apply mx-auto w-full max-w-page px-5 sm:px-8;
+  }
+  .link {
+    @apply font-medium text-pond underline decoration-pond/35 underline-offset-4 hover:decoration-pond;
+  }
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
 }
 
-:focus-visible {
-  outline: 2px solid theme('colors.primary.500');
-  outline-offset: 2px;
-}
-
-.no-scrollbar::-webkit-scrollbar {
-  display: none;
-}
-.no-scrollbar {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

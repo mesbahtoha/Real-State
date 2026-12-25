@@ -1,31 +1,13 @@
-import { TextareaHTMLAttributes, forwardRef } from 'react';
-import { cn } from '@/lib/utils';
+import { forwardRef, type TextareaHTMLAttributes } from 'react';
+import { controlClass, FieldFrame, useField, type FieldProps } from './Field';
 
-interface Props extends TextareaHTMLAttributes<HTMLTextAreaElement> {
-  label?: string;
-  error?: string;
-}
+type Props = TextareaHTMLAttributes<HTMLTextAreaElement> & FieldProps;
 
-export const Textarea = forwardRef<HTMLTextAreaElement, Props>(({ label, error, className, id, ...rest }, ref) => (
-  <div className="space-y-1.5">
-    {label && (
-      <label htmlFor={id ?? rest.name} className="block text-sm font-medium">
-        {label}
-      </label>
-    )}
-    <textarea
-      ref={ref}
-      id={id ?? rest.name}
-      rows={4}
-      aria-invalid={!!error}
-      className={cn('w-full rounded-lg border border-border bg-white px-3 py-2 text-sm outline-none focus:border-primary', error && 'border-danger', className)}
-      {...rest}
-    />
-    {error && (
-      <p role="alert" className="text-xs text-danger">
-        {error}
-      </p>
-    )}
-  </div>
-));
-Textarea.displayName = 'Textarea';
+export const Textarea = forwardRef<HTMLTextAreaElement, Props>(function Textarea({ label, error, hint, className, id, required, rows = 4, ...rest }, ref) {
+  const { fieldId, aria, note } = useField(id, { error, hint });
+  return (
+    <FieldFrame id={fieldId} note={note} label={label} error={error} hint={hint} required={required}>
+      <textarea ref={ref} id={fieldId} rows={rows} aria-required={required} className={controlClass(error, `py-2.5 ${className ?? ''}`)} {...aria} {...rest} />
+    </FieldFrame>
+  );
+});

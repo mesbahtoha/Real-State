@@ -1,40 +1,28 @@
-# Real Estate Management Platform — Backend
+# API
 
-Production-ready Express + TypeScript + Prisma + PostgreSQL REST API.
-
-## Quick start
-
-```bash
-cp .env.example .env   # fill in real values (demo values are in .env by default)
-npm install
-npx prisma generate
-npx prisma migrate dev --name init
-npm run prisma:seed
-npm run dev
-```
-
-Health check: `GET http://localhost:5000/health`
-API base: `http://localhost:5000/api/v1`
+Express, TypeScript, Prisma and PostgreSQL. See the [main README](../README.md) for setup and deployment, and [`src/docs/api.md`](src/docs/api.md) for every endpoint.
 
 ## Scripts
 
-- `npm run dev` — dev server (tsx watch)
-- `npm run build` / `npm start` — compile + run
-- `npm run prisma:migrate` — `prisma migrate dev`
-- `npm run prisma:deploy` — `prisma migrate deploy` (production)
-- `npm run prisma:seed` — seed admin + taxonomy + locations
-- `npm run typecheck` — `tsc --noEmit`
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Start with reload on change |
+| `npm run build`, `npm start` | Compile, then run the compiled server |
+| `npm run prisma:deploy` | Apply migrations to a database |
+| `npm run prisma:migrate` | Create a migration while developing |
+| `npm run prisma:seed` | Add the first admin, categories, types, amenities and locations. Safe to run again |
+| `npm run prisma:seed:demo` | Add 13 sample listings; `-- --remove` takes them away |
+| `npm run lint`, `npm run typecheck`, `npm test` | Checks |
 
-## Auth
+The seed keeps an existing admin's password. To replace it with `ADMIN_PASSWORD`, run it with `ADMIN_RESET_PASSWORD=true`.
 
-- `POST /api/v1/auth/login` → `{ admin, accessToken }`, also sets HTTP-only cookie.
-- Send `Authorization: Bearer <token>` or rely on cookie.
-- All `/api/v1/admin/*` require admin JWT with role `SUPER_ADMIN | ADMIN | EDITOR`.
-- `/api/v1/admin/admins*` require `SUPER_ADMIN`.
+Tests need a local database whose name contains `test`, in `TEST_DATABASE_URL`. They erase it.
 
-## Structure
+## How it is put together
 
-Layered: Router → auth/role → Zod validation → Controller (thin) → Service (business + Prisma) → PostgreSQL.
-Consistent `{ success, message, data, meta? }` responses, centralized `AppError` + Prisma error mapping.
+A request passes through the router, sign-in and role checks, Zod validation, a thin controller, and a service that holds the rules and talks to Prisma. Answers always look like `{ success, message, data, meta? }`; failures like `{ success: false, message, errors? }`.
 
-See `src/docs/api.md` for full endpoint reference.
+- `src/app.ts` builds the Express app. `src/server.ts` runs it as a server, `api/index.ts` as a Vercel function.
+- `/api/v1/admin/*` needs a signed-in admin. `/api/v1/admin/admins*` needs the `SUPER_ADMIN` role.
+- In production the server refuses to start without `DATABASE_URL` and a `JWT_SECRET` of at least 32 characters.
+- Without the `CLOUDINARY_*` variables everything except uploads works; uploads answer 503.

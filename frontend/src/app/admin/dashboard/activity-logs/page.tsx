@@ -1,29 +1,40 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { AdminHeading, DataTable, Pager, QueryView } from '@/components/admin/AdminKit';
+import { formatDateTime } from '@/lib/utils';
 import { analyticsService } from '@/services/analytics.service';
-import { DataTable, ErrorState } from '@/components/ui/Feedback';
-import { formatDate } from '@/lib/utils';
+
+const words = (code: string) => {
+  const text = code.toLowerCase().replace(/[_.-]+/g, ' ');
+  return text[0].toUpperCase() + text.slice(1);
+};
 
 export default function ActivityLogsPage() {
-  const query = useQuery({ queryKey: ['admin-activity'], queryFn: () => analyticsService.activityLogs({ limit: 50 }) });
-  if (query.isPending) return <p className="text-sm text-slate-500" role="status">Loading…</p>;
-  if (query.isError) return <ErrorState message="Unable to load activity logs." onRetry={() => query.refetch()} />;
-  const rows = query.data?.data ?? [];
+  const [page, setPage] = useState(1);
+  const query = useQuery({ queryKey: ['activity-logs', page], queryFn: () => analyticsService.activityLogs(page), placeholderData: keepPreviousData });
   return (
-    <div className="space-y-4">
-      <h1 className="text-xl font-bold">Activity Logs</h1>
-      <DataTable
-        rows={rows}
-        keyOf={(r: any) => r.id}
-        emptyTitle="No activity yet"
-        columns={[
-          { header: 'Action', render: (r: any) => r.action },
-          { header: 'Entity', render: (r: any) => `${r.entity ?? '—'}${r.entityId ? ` (${String(r.entityId).slice(0, 8)})` : ''}` },
-          { header: 'Admin', render: (r: any) => r.admin?.email ?? '—' },
-          { header: 'Date', render: (r: any) => formatDate(r.createdAt) },
-        ]}
-      />
-    </div>
+    <>
+      <AdminHeading title="Activity" description="What admins have changed, newest first." />
+      <QueryView query={query}>
+        {({ data, meta }) => (
+          <>
+            <DataTable
+              label="Activity"
+              rows={data}
+              empty="No changes recorded yet."
+              columns={[
+                { header: 'When', className: 'whitespace-nowrap', render: (l) => formatDateTime(l.createdAt) },
+                { header: 'Who', render: (l) => l.admin?.name ?? 'Removed admin' },
+                { header: 'What', render: (l) => <span className="font-semibold">{words(l.action)}</span> },
+                { header: 'Details', render: (l) => <span className="text-ink-soft">{l.description || l.entity || '—'}</span> },
+              ]}
+            />
+            <Pager meta={meta} onChange={setPage} />
+          </>
+        )}
+      </QueryView>
+    </>
   );
 }

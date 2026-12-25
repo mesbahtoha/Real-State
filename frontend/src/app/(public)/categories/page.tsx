@@ -1,38 +1,46 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { SmartImage } from '@/components/ui/SmartImage';
+import { EmptyState, PageIntro } from '@/components/ui/Feedback';
+import { getCategories } from '@/lib/server-api';
+import { plural } from '@/lib/utils';
 
-export const metadata: Metadata = { title: 'Categories', description: 'Browse properties by category.' };
-
-const base = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:5000/api/v1';
+export const revalidate = 60;
+export const metadata: Metadata = {
+  title: 'Categories',
+  description: 'Browse residential, commercial, luxury and land listings.',
+  alternates: { canonical: '/categories' },
+};
 
 export default async function CategoriesPage() {
-  let items: any[] = [];
-  try {
-    const r = await fetch(`${base}/categories`, { next: { revalidate: 600 } });
-    if (r.ok) items = (await r.json()).data ?? [];
-  } catch {
-    items = [];
-  }
-  if (!items.length) {
-    return (
-      <div className="mx-auto max-w-7xl px-4 py-10">
-        <h1 className="text-2xl font-bold">Categories</h1>
-        <p className="mt-2 text-sm text-slate-500">No categories yet.</p>
-      </div>
-    );
-  }
+  const categories = await getCategories();
   return (
-    <div className="mx-auto max-w-7xl px-4 py-10">
-      <h1 className="text-2xl font-bold">Categories</h1>
-      <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {items.map((c: any) => (
-          <Link key={c.id} href={`/categories/${c.slug}`} className="rounded-xl border border-border bg-white p-5 hover:border-primary">
-            <h2 className="font-semibold">{c.name}</h2>
-            {c.description && <p className="mt-1 line-clamp-2 text-sm text-slate-500">{c.description}</p>}
-            <p className="mt-2 text-sm text-primary">{c._count?.properties ?? 0} properties →</p>
-          </Link>
-        ))}
+    <>
+      <PageIntro title="Categories">Start with the kind of property you need.</PageIntro>
+      <div className="page py-12">
+        {categories.length ? (
+          <ul className="border-t border-line">
+            {categories.map((c) => (
+              <li key={c.id} className="border-b border-line">
+                <Link href={`/categories/${c.slug}`} className="group flex items-center gap-6 py-6">
+                  {c.imageUrl && (
+                    <span className="relative hidden h-24 w-36 shrink-0 overflow-hidden rounded-md bg-mist-deep sm:block">
+                      <SmartImage src={c.imageUrl} alt="" fill sizes="144px" className="object-cover" />
+                    </span>
+                  )}
+                  <span className="min-w-0 flex-1">
+                    <span className="display block text-3xl group-hover:text-pond sm:text-4xl">{c.name}</span>
+                    {c.description && <span className="mt-1 block max-w-xl text-ink-soft">{c.description}</span>}
+                  </span>
+                  <span className="shrink-0 font-semibold">{plural(c._count?.properties ?? 0, 'property', 'properties')}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <EmptyState title="No categories yet" description="Browse all listings instead." />
+        )}
       </div>
-    </div>
+    </>
   );
 }

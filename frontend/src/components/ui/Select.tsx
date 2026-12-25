@@ -1,39 +1,27 @@
-import { SelectHTMLAttributes, forwardRef } from 'react';
-import { cn } from '@/lib/utils';
+import { forwardRef, type SelectHTMLAttributes } from 'react';
+import { controlClass, FieldFrame, useField, type FieldProps } from './Field';
 
-interface Props extends SelectHTMLAttributes<HTMLSelectElement> {
-  label?: string;
-  error?: string;
-  options: Array<{ label: string; value: string }>;
-  placeholder?: string;
-}
+type Props = SelectHTMLAttributes<HTMLSelectElement> &
+  FieldProps & {
+    options: Array<{ label: string; value: string }>;
+    placeholder?: string;
+  };
 
-export const Select = forwardRef<HTMLSelectElement, Props>(({ label, error, options, placeholder, className, id, ...rest }, ref) => (
-  <div className="space-y-1.5">
-    {label && (
-      <label htmlFor={id ?? rest.name} className="block text-sm font-medium">
-        {label}
-      </label>
-    )}
-    <select
-      ref={ref}
-      id={id ?? rest.name}
-      aria-invalid={!!error}
-      className={cn('h-10 w-full rounded-lg border border-border bg-white px-3 text-sm outline-none focus:border-primary', error && 'border-danger', className)}
-      {...rest}
-    >
-      {placeholder && <option value="">{placeholder}</option>}
-      {options.map((o) => (
-        <option key={o.value} value={o.value}>
-          {o.label}
-        </option>
-      ))}
-    </select>
-    {error && (
-      <p role="alert" className="text-xs text-danger">
-        {error}
-      </p>
-    )}
-  </div>
-));
-Select.displayName = 'Select';
+export const Select = forwardRef<HTMLSelectElement, Props>(function Select(
+  { label, error, hint, options, placeholder, className, id, required, ...rest },
+  ref
+) {
+  const { fieldId, aria, note } = useField(id, { error, hint });
+  return (
+    <FieldFrame id={fieldId} note={note} label={label} error={error} hint={hint} required={required}>
+      <select ref={ref} id={fieldId} aria-required={required} className={controlClass(error, `h-11 ${className ?? ''}`)} {...aria} {...rest}>
+        {placeholder !== undefined && <option value="">{placeholder}</option>}
+        {options.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+    </FieldFrame>
+  );
+});
