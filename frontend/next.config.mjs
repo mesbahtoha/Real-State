@@ -11,14 +11,18 @@ const securityHeaders = [
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   poweredByHeader: false,
-  // Only the Docker image needs the self-contained server bundle.
+  // Only the Docker image and the cPanel package need the self-contained server bundle.
   output: process.env.NEXT_OUTPUT === 'standalone' ? 'standalone' : undefined,
   images: {
     // Uploads live on Cloudinary. Other hosts are shown without optimisation (see SmartImage).
     remotePatterns: [{ protocol: 'https', hostname: 'res.cloudinary.com' }],
   },
-  // Going back to a filtered list shows it at once instead of asking the server again.
-  experimental: { staleTimes: { dynamic: 30 } },
+  experimental: {
+    // Going back to a filtered list shows it at once instead of asking the server again.
+    staleTimes: { dynamic: 30 },
+    // The site and the admin area each have their own root layout, so the shared 404 page is separate.
+    globalNotFound: true,
+  },
   async headers() {
     return [
       { source: '/:path*', headers: securityHeaders },

@@ -1,0 +1,24 @@
+# Adds HTTPS on your own domain: docker compose -f docker-compose.yml -f docker-compose.https.yml up -d --build
+# Set DOMAIN, SITE_URL=https://DOMAIN and API_URL=https://DOMAIN/api/v1 in .env first.
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [backend, frontend]
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN in .env}
+    ports: ['80:80', '443:443', '443:443/udp']
+    volumes:
+      - ./deploy/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy:/data
+
+  # Only Caddy is reachable from outside.
+  backend:
+    environment:
+      TRUST_PROXY: 1
+    ports: !reset []
+  frontend:
+    ports: !reset []
+
+volumes:
+  caddy:

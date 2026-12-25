@@ -1,17 +1,17 @@
-import Link from 'next/link';
 import { forwardRef, type ButtonHTMLAttributes, type ComponentProps } from 'react';
 import { LoaderCircle } from 'lucide-react';
+import { Link } from './Link';
 import { cn } from '@/lib/utils';
 
 type Variant = 'primary' | 'dark' | 'outline' | 'ghost' | 'danger';
 type Size = 'sm' | 'md' | 'lg';
 
 const variants: Record<Variant, string> = {
-  primary: 'bg-sun text-ink hover:bg-sun-dark',
-  dark: 'bg-ink text-white hover:bg-pond-dark',
-  outline: 'border border-ink/25 bg-white text-ink hover:border-ink',
+  primary: 'bg-sun text-onsun hover:bg-sun-dark',
+  dark: 'bg-ink text-surface hover:bg-ink/85',
+  outline: 'border border-ink/25 bg-surface text-ink hover:border-ink',
   ghost: 'text-ink hover:bg-mist-deep',
-  danger: 'bg-flame text-white hover:bg-flame/90',
+  danger: 'bg-brick text-white hover:bg-brick/90',
 };
 const sizes: Record<Size, string> = {
   sm: 'h-9 px-3 text-sm',

@@ -1,7 +1,8 @@
 'use client';
 
-import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
+import { useSitePath } from '@/hooks/useSitePath';
+import { useT } from '@/i18n/client';
 import { leadService } from '@/services/lead.service';
 import { buildWhatsAppUrl } from '@/lib/utils';
 
@@ -23,13 +24,15 @@ export function WhatsAppLink({ phone, text, propertyId, className, children }: {
 }
 
 export function FloatingWhatsApp({ phone }: { phone: string }) {
+  const t = useT();
+  const path = useSitePath();
   // Listing pages have their own contact bar in the same corner.
-  if (/^\/properties\/./.test(usePathname())) return null;
+  if (/^\/properties\/./.test(path)) return null;
   return (
-    <aside aria-label="Chat">
-      <WhatsAppLink phone={phone} text="Hello, I am looking for a property." className="fixed bottom-5 right-5 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-[#1FA855] text-white shadow-lg hover:bg-[#188a45]">
+    <aside aria-label={t('Chat')}>
+      <WhatsAppLink phone={phone} text={t('Hello, I am looking for a property.')} className="fixed bottom-5 right-5 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-[#1FA855] text-white shadow-lg hover:bg-[#188a45]">
         <WhatsAppIcon className="h-7 w-7" />
-        <span className="sr-only">Chat on WhatsApp</span>
+        <span className="sr-only">{t('Chat on WhatsApp')}</span>
       </WhatsAppLink>
     </aside>
   );

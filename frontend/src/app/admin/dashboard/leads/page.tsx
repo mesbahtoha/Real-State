@@ -1,10 +1,12 @@
 'use client';
 
 import { RequestsPage } from '@/components/admin/RequestsPage';
+import { useT } from '@/i18n/client';
 import { LEAD_STATUS_LABELS } from '@/lib/constants';
 import { leadService } from '@/services/lead.service';
 
 export default function LeadsAdminPage() {
+  const t = useT();
   return (
     <RequestsPage
       title="Inquiries"
@@ -13,7 +15,7 @@ export default function LeadsAdminPage() {
       queryKey="admin-leads"
       service={leadService}
       statuses={LEAD_STATUS_LABELS}
-      extra={{ header: 'Came from', render: (l) => (l.whatsappClicked ? 'WhatsApp' : l.source === 'website' ? 'Website' : l.source || '—') }}
+      extra={{ header: 'Came from', render: (l) => t(l.whatsappClicked ? 'WhatsApp' : l.source === 'website' ? 'Website' : l.source || '—') }}
     />
   );
 }

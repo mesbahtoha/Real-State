@@ -9,6 +9,7 @@ import { RecordForm } from '@/components/admin/FormFields';
 import { Badge } from '@/components/ui/Feedback';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
+import { useT } from '@/i18n/client';
 import { sectionSchema } from '@/schemas/cms.schema';
 import { homepageService } from '@/services/cms.service';
 import type { HomepageSection } from '@/types/homepage';
@@ -28,6 +29,7 @@ const NAMES: Record<string, string> = {
 const nameOf = (s: HomepageSection) => NAMES[s.sectionKey] ?? s.sectionKey;
 
 export default function HomepageAdminPage() {
+  const t = useT();
   const qc = useQueryClient();
   const [editing, setEditing] = useState<HomepageSection | null>(null);
   const query = useQuery({ queryKey: ['admin-homepage'], queryFn: homepageService.adminList });
@@ -41,14 +43,14 @@ export default function HomepageAdminPage() {
             rows={[...rows].sort((a, b) => a.sortOrder - b.sortOrder)}
             empty="No sections yet. Run the database seed to create them."
             columns={[
-              { header: 'Section', render: (s) => <span className="font-semibold">{nameOf(s)}</span> },
-              { header: 'Title', render: (s) => s.title || <span className="text-ink-soft">Standard title</span> },
-              { header: 'Position', render: (s) => s.sortOrder },
-              { header: 'On site', render: (s) => <Badge className={s.isEnabled ? 'bg-pond-light' : 'bg-mist-deep text-ink-soft'}>{s.isEnabled ? 'Shown' : 'Hidden'}</Badge> },
+              { header: 'Section', render: (s) => <span className="font-semibold">{t(nameOf(s))}</span> },
+              { header: 'Title', render: (s) => s.title || <span className="text-ink-soft">{t('Standard title')}</span> },
+              { header: 'Position', render: (s) => t(String(s.sortOrder)) },
+              { header: 'On site', render: (s) => <Badge className={s.isEnabled ? 'bg-pond-light' : 'bg-mist-deep text-ink-soft'}>{t(s.isEnabled ? 'Shown' : 'Hidden')}</Badge> },
             ]}
             actions={(s) => (
-              <Button variant="ghost" size="sm" onClick={() => setEditing(s)} aria-label={`Edit ${nameOf(s)}`}>
-                <Pencil className="h-4 w-4" aria-hidden="true" /> Edit
+              <Button variant="ghost" size="sm" onClick={() => setEditing(s)} aria-label={t('Edit {name}', { name: t(nameOf(s)) })}>
+                <Pencil className="h-4 w-4" aria-hidden="true" /> {t('Edit')}
               </Button>
             )}
           />
@@ -71,7 +73,7 @@ export default function HomepageAdminPage() {
             ]}
             onSave={async (payload) => {
               await homepageService.updateSection(editing.sectionKey, payload);
-              toast.success('Saved changes');
+              toast.success(t('Saved changes'));
               setEditing(null);
               await qc.invalidateQueries({ queryKey: ['admin-homepage'] });
             }}

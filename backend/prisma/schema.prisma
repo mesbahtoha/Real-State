@@ -2,7 +2,7 @@ generator client {
   provider        = "prisma-client-js"
   // One query with joins instead of one query per relation.
   previewFeatures = ["relationJoins"]
-  binaryTargets   = ["native", "rhel-openssl-3.0.x", "debian-openssl-3.0.x"]
+  binaryTargets   = ["native", "rhel-openssl-1.1.x", "rhel-openssl-3.0.x", "debian-openssl-3.0.x"]
 }
 
 datasource db {

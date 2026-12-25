@@ -7,8 +7,10 @@ import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
+import { useT } from '@/i18n/client';
 import { PURPOSE_LABELS, SORT_OPTIONS, toOptions } from '@/lib/constants';
-import { cn, formatPrice } from '@/lib/utils';
+import { cn, formatPrice, plural } from '@/lib/utils';
+import { latinDigits } from '@/schemas/fields';
 import type { District, Division } from '@/types/location';
 import type { Category, PropertyType } from '@/types/property';
 import { FILTER_KEYS } from './options';
@@ -51,6 +53,7 @@ export function Results({ children }: { children: ReactNode }) {
 }
 
 export function SearchBar() {
+  const t = useT();
   const { params, update } = useSearch();
   const search = params.get('search') ?? '';
   return (
@@ -59,7 +62,7 @@ export function SearchBar() {
       className="flex gap-2"
       onSubmit={(e) => {
         e.preventDefault();
-        update({ search: String(new FormData(e.currentTarget).get('search') ?? '').trim() });
+        update({ search: latinDigits(String(new FormData(e.currentTarget).get('search') ?? '').trim()) });
       }}
     >
       <div className="flex-1">
@@ -67,7 +70,7 @@ export function SearchBar() {
       </div>
       <Button type="submit" variant="dark" className="h-12">
         <Search className="h-5 w-5" aria-hidden="true" />
-        <span className="max-sm:sr-only">Search</span>
+        <span className="max-sm:sr-only">{t('Search')}</span>
       </Button>
     </form>
   );
@@ -86,7 +89,7 @@ export function SortSelect() {
 function NumberFilter({ name, label, placeholder }: { name: string; label: string; placeholder: string }) {
   const { params, update } = useSearch();
   const value = params.get(name) ?? '';
-  const commit = (el: HTMLInputElement) => update({ [name]: el.value.replace(/\D/g, '') });
+  const commit = (el: HTMLInputElement) => update({ [name]: latinDigits(el.value).replace(/\D/g, '') });
   return (
     <Input
       key={value}
@@ -107,6 +110,7 @@ interface FilterData {
 }
 
 function FilterFields({ categories, types, divisions }: FilterData) {
+  const t = useT();
   const { params, update } = useSearch();
   const get = (k: string) => params.get(k) ?? '';
   const districts = divisions.find((d) => d.slug === get('division'))?.districts ?? divisions.flatMap((d) => d.districts);
@@ -125,11 +129,11 @@ function FilterFields({ categories, types, divisions }: FilterData) {
         <NumberFilter name="maxArea" label="Largest size" placeholder="sq ft" />
       </div>
       <fieldset>
-        <legend className="mb-1.5 text-sm font-semibold">Bedrooms</legend>
+        <legend className="mb-1.5 text-sm font-semibold">{t('Bedrooms')}</legend>
         <div className="flex gap-1.5">
           {['', '1', '2', '3', '4', '5'].map((n) => (
-            <button key={n} type="button" aria-pressed={get('bedrooms') === n} onClick={() => update({ bedrooms: n })} className={cn('h-10 flex-1 rounded-md border text-sm font-semibold', get('bedrooms') === n ? 'border-ink bg-ink text-white' : 'border-ink/25 bg-white hover:border-ink')}>
-              {n ? `${n}+` : 'Any'}
+            <button key={n} type="button" aria-pressed={get('bedrooms') === n} onClick={() => update({ bedrooms: n })} className={cn('h-10 flex-1 rounded-md border text-sm font-semibold', get('bedrooms') === n ? 'border-ink bg-ink text-surface' : 'border-ink/25 bg-surface hover:border-ink')}>
+              {t(n ? `${n}+` : 'Any')}
             </button>
           ))}
         </div>
@@ -139,14 +143,15 @@ function FilterFields({ categories, types, divisions }: FilterData) {
 }
 
 export function FilterPanel(props: FilterData & { total: number }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   return (
     <>
-      <aside aria-label="Filters" className="hidden lg:block">
+      <aside aria-label={t('Filters')} className="hidden lg:block">
         <FilterFields {...props} />
       </aside>
       <Button variant="outline" className="lg:hidden" onClick={() => setOpen(true)}>
-        <SlidersHorizontal className="h-4 w-4" aria-hidden="true" /> Filters
+        <SlidersHorizontal className="h-4 w-4" aria-hidden="true" /> {t('Filters')}
       </Button>
       <Dialog
         open={open}
@@ -155,7 +160,7 @@ export function FilterPanel(props: FilterData & { total: number }) {
         side="right"
         footer={
           <Button className="w-full" onClick={() => setOpen(false)}>
-            Show {props.total} {props.total === 1 ? 'property' : 'properties'}
+            {t('Show {properties}', { properties: t(plural(props.total, 'property', 'properties')) })}
           </Button>
         }
       >
@@ -169,42 +174,43 @@ const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** What is being filtered, each removable on its own. */
 export function ActiveFilters({ categories, types, divisions }: FilterData) {
+  const t = useT();
   const { params, update } = useSearch();
-  const name = (rows: Array<{ name: string; slug: string }>, slug: string) => rows.find((r) => r.slug === slug)?.name ?? sentence(slug.replace(/-/g, ' '));
+  const name = (rows: Array<{ name: string; slug: string }>, slug: string) => t(rows.find((r) => r.slug === slug)?.name ?? slug.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()));
   const text: Record<(typeof FILTER_KEYS)[number], (v: string) => string> = {
     search: (v) => `“${v}”`,
-    purpose: (v) => PURPOSE_LABELS[v as keyof typeof PURPOSE_LABELS] ?? v,
+    purpose: (v) => t(PURPOSE_LABELS[v as keyof typeof PURPOSE_LABELS] ?? v),
     category: (v) => name(categories, v),
     propertyType: (v) => name(types, v),
-    division: (v) => `${name(divisions, v)} division`,
+    division: (v) => t('{name} division', { name: name(divisions, v) }),
     district: (v) => name(divisions.flatMap((d) => d.districts), v),
     upazila: (v) => name([], v),
     area: (v) => name([], v),
-    minPrice: (v) => `From ${formatPrice(v)}`,
-    maxPrice: (v) => `Up to ${formatPrice(v)}`,
-    minArea: (v) => `From ${v} sq ft`,
-    maxArea: (v) => `Up to ${v} sq ft`,
-    bedrooms: (v) => `${v}+ bedrooms`,
-    bathrooms: (v) => `${v}+ bathrooms`,
-    featured: () => 'Featured',
-    status: (v) => sentence(v.toLowerCase()),
+    minPrice: (v) => t('From {amount}', { amount: t(formatPrice(v)) }),
+    maxPrice: (v) => t('Up to {amount}', { amount: t(formatPrice(v)) }),
+    minArea: (v) => t('From {amount}', { amount: t(`${v} sq ft`) }),
+    maxArea: (v) => t('Up to {amount}', { amount: t(`${v} sq ft`) }),
+    bedrooms: (v) => t(`${v}+ bedrooms`),
+    bathrooms: (v) => t(`${v}+ bathrooms`),
+    featured: () => t('Featured'),
+    status: (v) => t(sentence(v.toLowerCase())),
   };
   const active = FILTER_KEYS.flatMap((k) => (params.get(k) ? [{ key: k, label: text[k](params.get(k)!) }] : []));
   if (!active.length) return null;
   return (
-    <ul aria-label="Active filters" className="flex flex-wrap items-center gap-2">
+    <ul aria-label={t('Active filters')} className="flex flex-wrap items-center gap-2">
       {active.map((f) => (
         <li key={f.key}>
-          <button type="button" onClick={() => update({ [f.key]: null })} className="inline-flex items-center gap-1.5 rounded bg-pond-light px-2.5 py-1 text-sm font-medium hover:bg-pond hover:text-white">
+          <button type="button" onClick={() => update({ [f.key]: null })} className="inline-flex items-center gap-1.5 rounded bg-pond-light px-2.5 py-1 text-sm font-medium hover:bg-pine hover:text-white">
             {f.label}
             <X className="h-3.5 w-3.5" aria-hidden="true" />
-            <span className="sr-only">(remove filter)</span>
+            <span className="sr-only">{t('(remove filter)')}</span>
           </button>
         </li>
       ))}
       <li>
         <button type="button" onClick={() => update(Object.fromEntries(FILTER_KEYS.map((k) => [k, null])))} className="link text-sm">
-          Clear all
+          {t('Clear all')}
         </button>
       </li>
     </ul>

@@ -7,10 +7,10 @@
  * Photos are in frontend/public/demo (from unsplash.com, free to use).
  */
 import 'dotenv/config';
-import { PrismaClient, Prisma } from '@prisma/client';
+import type { Prisma } from '@prisma/client';
+import { prisma } from '../src/config/database';
 import { toSlug } from '../src/utils/slug';
 
-const prisma = new PrismaClient();
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 const photo = (name: string) => `/demo/${name}.webp`;

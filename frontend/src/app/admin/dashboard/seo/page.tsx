@@ -4,10 +4,12 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { AdminHeading, Panel, QueryView } from '@/components/admin/AdminKit';
 import { RecordForm } from '@/components/admin/FormFields';
+import { useT } from '@/i18n/client';
 import { seoSchema } from '@/schemas/cms.schema';
 import { seoService } from '@/services/cms.service';
 
 export default function SeoAdminPage() {
+  const t = useT();
   const qc = useQueryClient();
   const query = useQuery({ queryKey: ['admin-seo'], queryFn: seoService.adminList });
   return (
@@ -30,7 +32,7 @@ export default function SeoAdminPage() {
                   ]}
                   onSave={async (payload) => {
                     await seoService.update(s.pageKey, payload);
-                    toast.success('Saved changes');
+                    toast.success(t('Saved changes'));
                     await qc.invalidateQueries({ queryKey: ['admin-seo'] });
                   }}
                 />

@@ -16,6 +16,66 @@ for (const path of PAGES) {
   });
 }
 
+for (const path of ['/bn', '/bn/properties', '/bn/categories/land', '/bn/locations', '/bn/contact', '/bn/faq']) {
+  test(`${path} is in Bangla, dark, fits the screen and is accessible`, async ({ page }) => {
+    if (path === '/bn') test.slow();
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.goto(path);
+    await expect(page.locator('html')).toHaveAttribute('lang', 'bn');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(/[\u0980-\u09ff]/);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
+    const { violations } = await new AxeBuilder({ page }).analyze();
+    expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(' | ')}`)).toEqual([]);
+  });
+}
+
+test('the language can be changed, keeps the search and stays while browsing', async ({ page }) => {
+  await page.goto('/properties?category=land');
+  await page.getByRole('link', { name: 'বাংলা' }).click();
+  await expect(page).toHaveURL(/\/bn\/properties\?category=land$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('প্রপার্টি');
+  await page.getByRole('contentinfo').getByRole('link', { name: 'হোম' }).click();
+  await expect(page).toHaveURL(/\/bn$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('বাংলাদেশে খুঁজে নিন আপনার নতুন ঠিকানা');
+  await page.getByRole('link', { name: 'English' }).click();
+  await expect(page).toHaveURL(/3100\/$/);
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+});
+
+test('dark mode can be switched and is remembered', async ({ page }) => {
+  await page.goto('/about');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await page.getByRole('button', { name: 'Dark mode' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await page.goto('/properties');
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(' | ')}`)).toEqual([]);
+});
+
+test('the menu bar leads home and marks the current page', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'covered by the menu test');
+  await page.goto('/about');
+  const menu = page.getByRole('navigation', { name: 'Main' });
+  await expect(menu.getByRole('link', { name: 'About' })).toHaveAttribute('aria-current', 'page');
+  await expect(menu.getByRole('link', { name: 'Home' })).not.toHaveAttribute('aria-current', 'page');
+  await menu.getByRole('link', { name: 'Home' }).click();
+  await expect(page).toHaveURL(/3100\/$/);
+  await expect(menu.getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page');
+});
+
+test('addresses browsers ask for by themselves are answered cheaply', async ({ request }) => {
+  expect((await request.get('/.well-known/appspecific/com.chrome.devtools.json')).status()).toBe(204);
+  expect((await request.get('/favicon.ico')).headers()['content-type']).toContain('image/svg');
+  expect((await request.get('/missing.png')).status()).toBe(404);
+  const en = await request.get('/en/about', { maxRedirects: 0 });
+  expect([en.status(), en.headers().location]).toEqual([308, expect.stringMatching(/\/about$/)]);
+  expect(await (await request.get('/sitemap.xml')).text()).toContain('hreflang="bn"');
+});
+
 test('the 3D neighbourhood loads and its labels open categories', async ({ page }) => {
   // The only test that watches the movement; the rest ask for reduced motion.
   test.slow();

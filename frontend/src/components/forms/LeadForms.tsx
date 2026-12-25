@@ -4,6 +4,7 @@ import { useState, type ReactNode } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { CircleCheck } from 'lucide-react';
+import { useT } from '@/i18n/client';
 import { leadSchema, todayInDhaka, visitSchema } from '@/schemas/lead.schema';
 import { leadService, visitService } from '@/services/lead.service';
 import { apiErrorMessage } from '@/lib/axios';
@@ -16,6 +17,7 @@ import { Button } from '@/components/ui/Button';
 const TIMES = ['Morning (9am–12pm)', 'Afternoon (12pm–4pm)', 'Evening (4pm–8pm)'];
 
 function Sent({ title, children, onAgain }: { title: string; children: ReactNode; onAgain: () => void }) {
+  const t = useT();
   return (
     <div role="status" className="rounded-md bg-pond-light p-5">
       <p className="flex items-center gap-2 font-semibold">
@@ -23,21 +25,23 @@ function Sent({ title, children, onAgain }: { title: string; children: ReactNode
       </p>
       <p className="mt-1.5">{children}</p>
       <button type="button" onClick={onAgain} className="link mt-3">
-        Send another
+        {t('Send another')}
       </button>
     </div>
   );
 }
 
 function FormError({ message }: { message?: string }) {
+  const t = useT();
   return message ? (
     <p role="alert" className="rounded-md bg-flame-light px-4 py-3 text-flame">
-      {message}
+      {t(message)}
     </p>
   ) : null;
 }
 
 export function InquiryForm({ propertyId }: { propertyId?: string }) {
+  const t = useT();
   const [sent, setSent] = useState(false);
   const { register, handleSubmit, reset, setError, formState } = useForm({
     resolver: zodResolver(leadSchema),
@@ -47,8 +51,8 @@ export function InquiryForm({ propertyId }: { propertyId?: string }) {
 
   if (sent) {
     return (
-      <Sent title="Inquiry sent" onAgain={() => setSent(false)}>
-        We will call you on the number you gave.
+      <Sent title={t('Inquiry sent')} onAgain={() => setSent(false)}>
+        {t('We will call you on the number you gave.')}
       </Sent>
     );
   }
@@ -56,7 +60,7 @@ export function InquiryForm({ propertyId }: { propertyId?: string }) {
     <form
       noValidate
       className="space-y-4"
-      aria-label="Send an inquiry"
+      aria-label={t('Send an inquiry')}
       onSubmit={handleSubmit(async (values) => {
         try {
           await leadService.submit({ ...values, propertyId, source: 'website' });
@@ -73,13 +77,14 @@ export function InquiryForm({ propertyId }: { propertyId?: string }) {
       <Textarea label="Message" rows={3} placeholder={propertyId ? 'Is this still available?' : 'What are you looking for?'} error={errors.message?.message} {...register('message')} />
       <FormError message={errors.root?.message} />
       <Button type="submit" className="w-full" loading={isSubmitting}>
-        Send inquiry
+        {t('Send inquiry')}
       </Button>
     </form>
   );
 }
 
 export function VisitForm({ propertyId }: { propertyId: string }) {
+  const t = useT();
   const [sent, setSent] = useState(false);
   const { register, handleSubmit, reset, setError, formState } = useForm({
     resolver: zodResolver(visitSchema),
@@ -89,8 +94,8 @@ export function VisitForm({ propertyId }: { propertyId: string }) {
 
   if (sent) {
     return (
-      <Sent title="Visit requested" onAgain={() => setSent(false)}>
-        We will call you to confirm the time.
+      <Sent title={t('Visit requested')} onAgain={() => setSent(false)}>
+        {t('We will call you to confirm the time.')}
       </Sent>
     );
   }
@@ -98,7 +103,7 @@ export function VisitForm({ propertyId }: { propertyId: string }) {
     <form
       noValidate
       className="space-y-4"
-      aria-label="Book a visit"
+      aria-label={t('Book a visit')}
       onSubmit={handleSubmit(async (values) => {
         try {
           await visitService.submit({ ...values, propertyId });
@@ -116,7 +121,7 @@ export function VisitForm({ propertyId }: { propertyId: string }) {
       <Textarea label="Message" rows={2} error={errors.message?.message} {...register('message')} />
       <FormError message={errors.root?.message} />
       <Button type="submit" className="w-full" loading={isSubmitting}>
-        Book a visit
+        {t('Book a visit')}
       </Button>
     </form>
   );
@@ -124,6 +129,7 @@ export function VisitForm({ propertyId }: { propertyId: string }) {
 
 /** Both ways to get in touch about a listing, one at a time. */
 export function ContactTabs({ propertyId }: { propertyId: string }) {
+  const t = useT();
   const [tab, setTab] = useState<'visit' | 'inquiry'>('visit');
   const tabs = [
     { id: 'visit', label: 'Book a visit' },
@@ -131,26 +137,26 @@ export function ContactTabs({ propertyId }: { propertyId: string }) {
   ] as const;
   return (
     <div>
-      <div role="tablist" aria-label="Contact about this property" className="grid grid-cols-2 border-b border-line">
-        {tabs.map((t) => (
+      <div role="tablist" aria-label={t('Contact about this property')} className="grid grid-cols-2 border-b border-line">
+        {tabs.map((it) => (
           <button
-            key={t.id}
+            key={it.id}
             type="button"
             role="tab"
-            id={`tab-${t.id}`}
-            aria-selected={tab === t.id}
-            aria-controls={`panel-${t.id}`}
-            tabIndex={tab === t.id ? 0 : -1}
-            onClick={() => setTab(t.id)}
+            id={`tab-${it.id}`}
+            aria-selected={tab === it.id}
+            aria-controls={`panel-${it.id}`}
+            tabIndex={tab === it.id ? 0 : -1}
+            onClick={() => setTab(it.id)}
             onKeyDown={(e) => {
               if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
               const next = tab === 'visit' ? 'inquiry' : 'visit';
               setTab(next);
               document.getElementById(`tab-${next}`)?.focus();
             }}
-            className={cn('-mb-px border-b-[3px] px-2 py-3 font-semibold', tab === t.id ? 'border-sun' : 'border-transparent text-ink-soft hover:text-ink')}
+            className={cn('-mb-px border-b-[3px] px-2 py-3 font-semibold', tab === it.id ? 'border-sun' : 'border-transparent text-ink-soft hover:text-ink')}
           >
-            {t.label}
+            {t(it.label)}
           </button>
         ))}
       </div>

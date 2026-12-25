@@ -2,12 +2,13 @@
 
 import { useState, type ReactNode } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import Link from 'next/link';
 import { Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/Dialog';
+import { Link } from '@/components/ui/Link';
 import { Select } from '@/components/ui/Select';
+import { useLang, useT } from '@/i18n/client';
 import { apiErrorMessage } from '@/lib/axios';
 import { toOptions } from '@/lib/constants';
 import { formatDateTime, phoneHref } from '@/lib/utils';
@@ -47,6 +48,8 @@ export function RequestsPage<T extends Request>({
   statuses: Record<string, string>;
   extra: { header: string; render: (row: T) => ReactNode };
 }) {
+  const t = useT();
+  const lang = useLang();
   const qc = useQueryClient();
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState('');
@@ -57,11 +60,11 @@ export function RequestsPage<T extends Request>({
     placeholderData: keepPreviousData,
   });
   const refresh = () => Promise.all([qc.invalidateQueries({ queryKey: [queryKey] }), qc.invalidateQueries({ queryKey: ['dashboard'] })]);
-  const onError = (e: unknown) => toast.error(apiErrorMessage(e));
+  const onError = (e: unknown) => toast.error(t(apiErrorMessage(e)));
   const change = useMutation({
     mutationFn: ({ row, next }: { row: T; next: string }) => service.setStatus(row.id, next),
     onSuccess: (_, { row, next }) => {
-      toast.success(`${row.name} marked as ${statuses[next].toLowerCase()}`);
+      toast.success(t('{name} marked as {status}', { name: row.name, status: t(statuses[next]).toLowerCase() }));
       return refresh();
     },
     onError,
@@ -69,7 +72,7 @@ export function RequestsPage<T extends Request>({
   const remove = useMutation({
     mutationFn: (row: T) => service.remove(row.id),
     onSuccess: () => {
-      toast.success(`Deleted ${noun}`);
+      toast.success(t('Deleted {noun}', { noun: t(noun) }));
       // The last row of the last page may be gone now.
       if (query.data?.data.length === 1 && page > 1) setPage(page - 1);
       return refresh();
@@ -119,7 +122,7 @@ export function RequestsPage<T extends Request>({
                   ),
                 },
                 {
-                  header: 'About',
+                  header: 'Regarding',
                   className: 'min-w-60',
                   render: (r) => (
                     <>
@@ -128,25 +131,25 @@ export function RequestsPage<T extends Request>({
                           {r.property.title}
                         </Link>
                       ) : (
-                        <span className="text-ink-soft">General question</span>
+                        <span className="text-ink-soft">{t('General question')}</span>
                       )}
                       {r.message && <p className="mt-1 max-w-md whitespace-pre-line break-words">{r.message}</p>}
                     </>
                   ),
                 },
                 extra,
-                { header: 'Received', className: 'whitespace-nowrap', render: (r) => formatDateTime(r.createdAt) },
+                { header: 'Received', className: 'whitespace-nowrap', render: (r) => formatDateTime(r.createdAt, lang) },
                 {
                   header: 'Status',
                   render: (r) => (
                     <div className="w-36">
-                      <Select aria-label={`Status for ${r.name}`} options={toOptions(statuses)} value={r.status} disabled={change.isPending && change.variables.row.id === r.id} onChange={(e) => change.mutate({ row: r, next: e.target.value })} />
+                      <Select aria-label={t('Status for {name}', { name: r.name })} options={toOptions(statuses)} value={r.status} disabled={change.isPending && change.variables.row.id === r.id} onChange={(e) => change.mutate({ row: r, next: e.target.value })} />
                     </div>
                   ),
                 },
               ]}
               actions={(r) => (
-                <Button variant="ghost" size="sm" className="text-flame" onClick={() => setDeleting(r)} aria-label={`Delete ${noun} from ${r.name}`}>
+                <Button variant="ghost" size="sm" className="text-flame" onClick={() => setDeleting(r)} aria-label={t('Delete {noun} from {name}', { noun: t(noun), name: r.name })}>
                   <Trash2 className="h-4 w-4" aria-hidden="true" />
                 </Button>
               )}
@@ -158,9 +161,9 @@ export function RequestsPage<T extends Request>({
       <ConfirmDialog
         open={!!deleting}
         danger
-        title={`Delete ${noun}`}
-        description={deleting ? `Delete the ${noun} from ${deleting.name}? Their phone number will be lost.` : ''}
-        confirmLabel={`Delete ${noun}`}
+        title={t('Delete {noun}', { noun: t(noun) })}
+        description={deleting ? t('Delete the {noun} from {name}? Their phone number will be lost.', { noun: t(noun), name: deleting.name }) : ''}
+        confirmLabel={t('Delete {noun}', { noun: t(noun) })}
         loading={remove.isPending}
         onCancel={() => setDeleting(null)}
         onConfirm={() => deleting && remove.mutate(deleting)}

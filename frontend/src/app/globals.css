@@ -4,6 +4,33 @@
 
 :root {
   color-scheme: light;
+  --ink: 18 48 46; /* #12302E */
+  --ink-soft: 71 97 94; /* #47615E */
+  --surface: 255 255 255; /* #FFFFFF */
+  --pond: 23 105 94; /* #17695E */
+  --pond-light: 214 232 226; /* #D6E8E2 */
+  --mist: 237 244 241; /* #EDF4F1 */
+  --mist-deep: 222 234 229; /* #DEEAE5 */
+  --sun-light: 254 240 196; /* #FEF0C4 */
+  --flame: 190 53 25; /* #BE3519 */
+  --flame-light: 251 227 220; /* #FBE3DC */
+  --line: 200 217 211; /* #C8D9D3 */
+  --deep: 18 48 46; /* #12302E */
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --ink: 230 240 236; /* #E6F0EC */
+  --ink-soft: 166 189 183; /* #A6BDB7 */
+  --surface: 15 27 26; /* #0F1B1A */
+  --pond: 108 203 185; /* #6CCBB9 */
+  --pond-light: 29 66 60; /* #1D423C */
+  --mist: 22 39 37; /* #162725 */
+  --mist-deep: 33 57 53; /* #213935 */
+  --sun-light: 74 59 14; /* #4A3B0E */
+  --flame: 255 158 135; /* #FF9E87 */
+  --flame-light: 71 33 26; /* #47211A */
+  --line: 44 71 67; /* #2C4743 */
+  --deep: 9 18 17; /* #091211 */
 }
 
 @layer base {
@@ -12,7 +39,12 @@
     -webkit-text-size-adjust: 100%;
   }
   body {
-    @apply bg-white font-sans text-base text-ink antialiased;
+    @apply bg-surface font-sans text-base text-ink antialiased;
+  }
+  /* Bangla letters are taller and hang from a top line, so large headings need more room. */
+  html[lang='bn'] :is(.text-hero, .text-title) {
+    line-height: 1.25;
+    letter-spacing: 0;
   }
   h1,
   h2,
@@ -20,7 +52,7 @@
     text-wrap: balance;
   }
   :focus-visible {
-    outline: 3px solid theme('colors.pond.DEFAULT');
+    outline: 3px solid rgb(var(--pond));
     outline-offset: 2px;
     border-radius: 2px;
   }

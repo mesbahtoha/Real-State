@@ -1,0 +1,99 @@
+# Builds two zip files for hosting with cPanel "Setup Node.js App" (Hostever and similar).
+# Run it from the Actions tab, then download the files from the finished run. See README.md.
+name: cPanel package
+
+on:
+  workflow_dispatch:
+    inputs:
+      site_url:
+        description: Address of the site, for example https://example.com
+        required: true
+      api_url:
+        description: Address of the API, for example https://api.example.com
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    # The oldest runner, so the built files also run on the older systems shared hosts use.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 3s --health-retries 20
+    env:
+      SITE_URL: ${{ inputs.site_url }}
+      API_URL: ${{ inputs.api_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+      - name: Check the addresses
+        run: |
+          for url in "$SITE_URL" "$API_URL"; do
+            [[ "$url" =~ ^https://[A-Za-z0-9.-]+$ ]] || { echo "::error::Use a full https:// address without a path or a slash at the end"; exit 1; }
+          done
+      - name: Build the API and a test database
+        working-directory: backend
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
+          ADMIN_EMAIL: admin@example.com
+          ADMIN_PASSWORD: Only-For-This-Test-1
+        run: |
+          npm ci
+          npm run build
+          npm run prisma:deploy
+          npm run prisma:seed
+          npm prune --omit=dev
+          mkdir -p ../out/api/api
+          cp -r dist node_modules prisma package.json ../out/api/api/
+          cp ../deploy/cpanel/api.js ../out/api/app.js
+      - name: Build the site
+        working-directory: frontend
+        env:
+          NEXT_OUTPUT: standalone
+          NEXT_TELEMETRY_DISABLED: 1
+        run: |
+          npm ci
+          export NEXT_PUBLIC_SITE_URL="$SITE_URL" NEXT_PUBLIC_API_URL="$API_URL/api/v1"
+          npm run build
+          mkdir -p ../out/site
+          cp -r .next/standalone ../out/site/site
+          cp -r .next/static ../out/site/site/.next/static
+          cp -r public ../out/site/site/public
+          cp ../deploy/cpanel/site.js ../out/site/app.js
+      - name: Start both and check that they answer
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
+          JWT_SECRET: only-for-this-check-0123456789abcdef
+        run: |
+          (cd out/api && PORT=5100 FRONTEND_URL="$SITE_URL" node app.js > /tmp/api.log 2>&1 &)
+          (cd out/site && PORT=3100 node app.js > /tmp/site.log 2>&1 &)
+          trap 'cat /tmp/api.log /tmp/site.log' ERR
+          check() { curl -sf --retry 15 --retry-delay 1 --retry-all-errors "$1" | grep -q "$2"; }
+          check http://127.0.0.1:5100/health '"database":"up"'
+          check http://127.0.0.1:5100/api/v1/categories Residential
+          check http://127.0.0.1:3100/icon.svg '<svg'
+          check http://127.0.0.1:3100/admin/login '<h1'
+          rm -rf out/api/uploads
+      - name: Pack
+        run: |
+          (cd out/api && zip -qry ../api.zip .)
+          (cd out/site && zip -qry ../site.zip .)
+          ls -lh out/*.zip
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cpanel
+          path: out/*.zip
+          retention-days: 14

@@ -1,6 +1,6 @@
 # Real-State
 
-A real estate website for Bangladesh: visitors search flats, houses, land and offices, see where a home sits in its building in 3D, and book a visit. Admins manage listings, photos, locations, inquiries and the site's content.
+A real estate website for Bangladesh: visitors search flats, houses, land and offices, see where a home sits in its building in 3D, and book a visit. Admins manage listings, photos, locations, inquiries and the site's content. Both the site and the admin area come in English and Bangla, with a light and a dark mode.
 
 ![Homepage](frontend/public/og.jpg)
 
@@ -67,7 +67,7 @@ Then open `https://your-api.vercel.app/health`: it answers `"database":"up"` whe
 
 ## Deploy with Docker
 
-Works on any server with Docker. This starts the database, the API and the site together:
+Works on any server with Docker, such as a VPS. This starts the database, the API and the site together:
 
 ```bash
 cp .env.example .env          # fill in the passwords, the secret and your addresses
@@ -75,9 +75,33 @@ docker compose up -d --build
 docker compose exec backend npm run prisma:seed
 ```
 
-Put a reverse proxy with HTTPS (Caddy, nginx, Traefik) in front, and set `TRUST_PROXY=1`. Admin sign-in needs HTTPS everywhere except on `localhost`.
+For HTTPS on your own domain, point the domain at the server, open ports 80 and 443, set `DOMAIN`, `SITE_URL` and `API_URL` in `.env` as described there, and start it with Caddy, which gets the certificate by itself:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.https.yml up -d --build
+```
+
+With another reverse proxy (nginx, Traefik), set `TRUST_PROXY=1`. Admin sign-in needs HTTPS everywhere except on `localhost`.
 
 Each folder also has its own `Dockerfile`, so the two parts can run separately on Render, Railway, Fly.io or similar.
+
+## Deploy to Hostever or other cPanel hosting
+
+Which way to use depends on the plan:
+
+- **VPS:** use Docker, as above.
+- **Shared hosting:** the plan needs **Setup Node.js App** in cPanel with Node.js 22 or 24. Ask support about that, and whether the server may connect out to your database (port 5432). If either answer is no, use a VPS or Vercel; you can still use a domain bought from them.
+
+For shared hosting, keep the database on Neon or similar, and create its tables and the first admin from your computer as in the Vercel guide.
+
+1. In cPanel, create a subdomain for the API, for example `api.example.com`, and turn on SSL for both addresses.
+2. On GitHub, open **Actions → cPanel package → Run workflow** and enter both addresses. When it finishes, download `cpanel`; it holds `api.zip` and `site.zip`.
+3. In **Setup Node.js App**, create two apps. Mode: Production. Startup file: `app.js`. Give each its own folder outside `public_html`, for example `estate-api` on `api.example.com` and `estate-site` on `example.com`.
+4. Upload each zip to its app's folder with File Manager and extract it there, replacing the `app.js` that cPanel made. Do not press "Run NPM Install": everything is included.
+5. Add the variables from the API table above to the API app (`TRUST_PROXY` is already set). The site app needs none; its addresses are inside the package.
+6. Restart both apps and open `https://api.example.com/health`.
+
+To update, run the workflow again, delete the `api` and `site` folders inside the two app folders, extract the new files and restart. Keep the `uploads` folder: without Cloudinary it holds your photos.
 
 ## Checks
 

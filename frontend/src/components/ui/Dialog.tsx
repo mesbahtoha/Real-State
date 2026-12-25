@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { X } from 'lucide-react';
+import { useT } from '@/i18n/client';
 import { cn } from '@/lib/utils';
 import { Button } from './Button';
 
@@ -24,6 +25,7 @@ export function Dialog({
   side?: 'center' | 'left' | 'right';
   footer?: ReactNode;
 }) {
+  const t = useT();
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
 
@@ -51,7 +53,7 @@ export function Dialog({
       // A press on the element itself is a press on the backdrop.
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
       className={cn(
-        'max-h-none max-w-none overflow-hidden bg-white p-0 shadow-2xl',
+        'max-h-none max-w-none overflow-hidden bg-surface p-0 shadow-2xl',
         side === 'center' && 'm-auto max-h-[min(90dvh,56rem)] w-[calc(100%-2rem)] max-w-xl rounded-lg',
         side === 'left' && 'm-0 mr-auto h-dvh w-80 max-w-[88vw]',
         side === 'right' && 'm-0 ml-auto h-dvh w-96 max-w-[92vw]'
@@ -60,9 +62,9 @@ export function Dialog({
       <div className={cn('flex flex-col', side === 'center' ? 'max-h-[min(90dvh,56rem)]' : 'h-full')}>
         <div className="flex items-center justify-between gap-4 border-b border-line px-5 py-3">
           <h2 id={titleId} className="font-display text-lg font-semibold">
-            {title}
+            {t(title)}
           </h2>
-          <button type="button" onClick={onClose} aria-label="Close" className="-mr-2 rounded-md p-2 hover:bg-mist-deep">
+          <button type="button" onClick={onClose} aria-label={t('Close')} className="-mr-2 rounded-md p-2 hover:bg-mist-deep">
             <X className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
@@ -92,6 +94,7 @@ export function ConfirmDialog({
   loading?: boolean;
   danger?: boolean;
 }) {
+  const t = useT();
   return (
     <Dialog
       open={open}
@@ -100,15 +103,15 @@ export function ConfirmDialog({
       footer={
         <div className="flex justify-end gap-2">
           <Button variant="ghost" onClick={onCancel}>
-            Cancel
+            {t('Cancel')}
           </Button>
           <Button variant={danger ? 'danger' : 'primary'} onClick={onConfirm} loading={loading}>
-            {confirmLabel}
+            {t(confirmLabel)}
           </Button>
         </div>
       }
     >
-      <p>{description}</p>
+      <p>{t(description)}</p>
     </Dialog>
   );
 }

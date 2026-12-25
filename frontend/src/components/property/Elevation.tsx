@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils';
  * Stands in for a missing photo: a front elevation drawn from the listing's own
  * details, with the home's floor lit. Land is drawn as a measured plot.
  */
-export function Elevation({ property, className }: { property: Property; className?: string }) {
+export function Elevation({ property, label, className }: { property: Property; label: string; className?: string }) {
   const type = `${property.propertyType?.slug ?? ''} ${property.category?.slug ?? ''}`;
   const isLand = /land|plot/.test(type);
   const glassy = /office|commercial/.test(type);
@@ -22,7 +22,7 @@ export function Elevation({ property, className }: { property: Property; classNa
   const bays = levels <= 3 ? 5 : 4;
 
   return (
-    <svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMax meet" role="img" aria-label="Drawing. No photo has been added yet" className={cn('h-full w-full bg-mist-deep', className)}>
+    <svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMax meet" role="img" aria-label={label} className={cn('h-full w-full bg-mist-deep', className)}>
       {/* Wider than the drawing, so the ground reaches the edges of any frame. */}
       <rect x="-800" y={ground} width="2000" height="38" fill="#BFD8CC" />
       {isLand ? (

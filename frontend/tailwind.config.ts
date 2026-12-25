@@ -1,18 +1,28 @@
 import type { Config } from 'tailwindcss';
 
+const token = (name: string) => `rgb(var(--${name}) / <alpha-value>)`;
+
 const config: Config = {
+  darkMode: ['selector', '[data-theme="dark"]'],
   content: ['./src/**/*.{ts,tsx}'],
   theme: {
     extend: {
       colors: {
         // Named after what they are drawn from: pond water, morning mist, and Dhaka's flowering street trees.
-        ink: { DEFAULT: '#12302E', soft: '#47615E' },
-        pond: { DEFAULT: '#17695E', dark: '#0F4F47', light: '#D6E8E2' },
-        mist: { DEFAULT: '#EDF4F1', deep: '#DEEAE5' },
-        sun: { DEFAULT: '#F8BD1C', dark: '#E9AA00', light: '#FEF0C4' },
-        flame: { DEFAULT: '#BE3519', light: '#FBE3DC' },
-        jarul: { DEFAULT: '#6D4E97', light: '#E9E1F3' },
-        line: '#C8D9D3',
+        // These change with the theme; their values are in globals.css.
+        ink: { DEFAULT: token('ink'), soft: token('ink-soft') },
+        surface: token('surface'),
+        pond: { DEFAULT: token('pond'), light: token('pond-light') },
+        mist: { DEFAULT: token('mist'), deep: token('mist-deep') },
+        sun: { DEFAULT: '#F8BD1C', dark: '#E9AA00', light: token('sun-light') },
+        flame: { DEFAULT: token('flame'), light: token('flame-light') },
+        line: token('line'),
+        // These stay the same, because the text on them does too.
+        onsun: '#12302E',
+        pine: '#17695E',
+        jarul: '#6D4E97',
+        brick: '#BE3519',
+        deep: token('deep'),
       },
       fontFamily: {
         sans: ['var(--font-body)', 'system-ui', 'sans-serif'],

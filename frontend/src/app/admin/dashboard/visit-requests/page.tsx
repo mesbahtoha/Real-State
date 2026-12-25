@@ -1,11 +1,14 @@
 'use client';
 
 import { RequestsPage } from '@/components/admin/RequestsPage';
+import { useLang, useT } from '@/i18n/client';
 import { VISIT_STATUS_LABELS } from '@/lib/constants';
 import { formatDate } from '@/lib/utils';
 import { visitService } from '@/services/lead.service';
 
 export default function VisitRequestsAdminPage() {
+  const t = useT();
+  const lang = useLang();
   return (
     <RequestsPage
       title="Visit requests"
@@ -18,8 +21,8 @@ export default function VisitRequestsAdminPage() {
         header: 'Wants to visit',
         render: (v) => (
           <>
-            <span className="block whitespace-nowrap font-semibold">{v.preferredDate ? formatDate(v.preferredDate) : 'Any day'}</span>
-            {v.preferredTime ?? 'Any time'}
+            <span className="block whitespace-nowrap font-semibold">{v.preferredDate ? formatDate(v.preferredDate, lang) : t('Any day')}</span>
+            {t(v.preferredTime ?? 'Any time')}
           </>
         ),
       }}

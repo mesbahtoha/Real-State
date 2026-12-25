@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Textarea } from '@/components/ui/Textarea';
+import { useT } from '@/i18n/client';
 import { apiErrorMessage } from '@/lib/axios';
 import { ImageField } from './ImageField';
 
@@ -32,6 +33,7 @@ export function RecordForm({
   submitLabel: string;
   onSave: (payload: Record<string, unknown>) => Promise<unknown>;
 }) {
+  const t = useT();
   const defaults = Object.fromEntries(fields.map((f) => [f.name, values[f.name] ?? (f.kind === 'checkbox' ? false : '')]));
   const { register, handleSubmit, formState, control } = useForm<FieldValues>({
     resolver: zodResolver(schema),
@@ -45,7 +47,7 @@ export function RecordForm({
         try {
           await onSave(payload);
         } catch (e) {
-          toast.error(apiErrorMessage(e));
+          toast.error(t(apiErrorMessage(e)));
         }
       })}
     >
@@ -72,14 +74,14 @@ export function RecordForm({
           return (
             <label key={f.name} className="flex items-center gap-2.5 font-semibold">
               <input type="checkbox" className="h-5 w-5 accent-pond" {...register(f.name as Path<FieldValues>)} />
-              {f.label}
+              {t(f.label)}
             </label>
           );
         }
         return <Input key={f.name} type={f.kind === 'number' ? 'number' : f.kind === 'email' ? 'email' : 'text'} inputMode={f.kind === 'url' ? 'url' : undefined} {...props} />;
       })}
       <Button type="submit" loading={formState.isSubmitting}>
-        {submitLabel}
+        {t(submitLabel)}
       </Button>
     </form>
   );

@@ -3,17 +3,19 @@
 import { useState } from 'react';
 import { ImagePlus, LoaderCircle } from 'lucide-react';
 import { toast } from 'sonner';
+import { useT } from '@/i18n/client';
 import { cn } from '@/lib/utils';
 
 export const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
 /** A large area to click, tap or drop photos on. */
 export function PhotoDrop({ label, hint, busy, onFiles }: { label: string; hint?: string; busy?: string | null; onFiles: (files: File[]) => void }) {
+  const t = useT();
   const [over, setOver] = useState(false);
   const take = (list: FileList | null) => {
     const files = Array.from(list ?? []);
     const images = files.filter((f) => IMAGE_TYPES.includes(f.type));
-    if (images.length < files.length) toast.error('Only JPEG, PNG and WebP photos can be added');
+    if (images.length < files.length) toast.error(t('Only JPEG, PNG and WebP photos can be added'));
     if (images.length) onFiles(images);
   };
   return (
@@ -36,13 +38,13 @@ export function PhotoDrop({ label, hint, busy, onFiles }: { label: string; hint?
     >
       {busy ? <LoaderCircle className="h-8 w-8 animate-spin text-pond" aria-hidden="true" /> : <ImagePlus className="h-8 w-8 text-pond" aria-hidden="true" />}
       <span className="font-semibold" role={busy ? 'status' : undefined}>
-        {busy ?? label}
+        {t(busy ?? label)}
       </span>
-      {hint && !busy && <span className="text-sm text-ink-soft">{hint}</span>}
+      {hint && !busy && <span className="text-sm text-ink-soft">{t(hint)}</span>}
       <input
         type="file"
         multiple
-        aria-label={label}
+        aria-label={t(label)}
         accept={IMAGE_TYPES.join()}
         disabled={!!busy}
         className="sr-only"

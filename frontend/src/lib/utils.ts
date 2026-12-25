@@ -52,13 +52,15 @@ export function plural(n: number, one: string, many = `${one}s`): string {
   return `${n.toLocaleString('en-IN')} ${n === 1 ? one : many}`;
 }
 
-export function formatDate(input: string | Date | null | undefined): string {
+const LOCALES: Record<string, string> = { en: 'en-GB', bn: 'bn-BD' };
+
+export function formatDate(input: string | Date | null | undefined, lang = 'en'): string {
   if (!input) return '—';
-  return new Date(input).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  return new Date(input).toLocaleDateString(LOCALES[lang], { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
-export function formatDateTime(input: string | Date): string {
-  return new Date(input).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+export function formatDateTime(input: string | Date, lang = 'en'): string {
+  return new Date(input).toLocaleString(LOCALES[lang], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 }
 
 /** 8801711000000 and 01711000000 both read as +880 1711-000000. Other formats are left as typed. */
@@ -78,10 +80,6 @@ export function buildWhatsAppUrl(phone: string, text: string): string {
   let digits = phone.replace(/\D/g, '');
   if (/^01\d{9}$/.test(digits)) digits = `88${digits}`;
   return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
-}
-
-export function propertyWhatsAppText(opts: { title: string; propertyId: string; url: string }): string {
-  return `Hello, I am interested in:\n\n${opts.title}\nProperty ID: ${opts.propertyId}\n${opts.url}`;
 }
 
 /** Only plain web links and site paths are safe to put in an href that comes from the CMS. */

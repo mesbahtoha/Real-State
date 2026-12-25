@@ -1,8 +1,7 @@
-import Link from 'next/link';
 import { ChevronRight } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
-import { Button } from './Button';
+import { Link } from './Link';
 
 export function Badge({ className, children }: { className?: string; children: ReactNode }) {
   return <span className={cn('inline-flex items-center gap-1 rounded px-2 py-0.5 text-sm font-semibold', className)}>{children}</span>;
@@ -22,22 +21,9 @@ export function EmptyState({ title, description, action }: { title: string; desc
   );
 }
 
-export function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) {
+export function Breadcrumb({ items, label }: { label: string; items: Array<{ label: string; href?: string }> }) {
   return (
-    <div role="alert" className="rounded-lg bg-flame-light px-6 py-10 text-center">
-      <p className="font-semibold text-flame">{message}</p>
-      {onRetry && (
-        <Button variant="outline" size="sm" className="mt-4" onClick={onRetry}>
-          Try again
-        </Button>
-      )}
-    </div>
-  );
-}
-
-export function Breadcrumb({ items }: { items: Array<{ label: string; href?: string }> }) {
-  return (
-    <nav aria-label="Breadcrumb">
+    <nav aria-label={label}>
       <ol className="flex items-center gap-1.5 text-sm text-ink-soft">
         {items.map((it, i) => (
           <li key={it.label} className={cn('flex items-center gap-1.5', it.href ? 'shrink-0' : 'min-w-0')}>

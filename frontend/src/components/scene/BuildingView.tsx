@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { useT } from '@/i18n/client';
 import { parseFacing } from '@/lib/facing';
 import { floorLabel } from '@/lib/utils';
 
@@ -16,6 +17,7 @@ export function BuildingView({
   floorNumber?: number | null;
   facing?: string | null;
 }) {
+  const t = useT();
   const canvas = useRef<HTMLCanvasElement>(null);
   const marks = useRef<Array<HTMLSpanElement | null>>([]);
   const [failed, setFailed] = useState(false);
@@ -47,7 +49,7 @@ export function BuildingView({
     };
   }, [totalFloors, floorNumber, facing]);
 
-  const where = floorNumber != null ? `${floorLabel(floorNumber)} of a ${totalFloors}-floor building` : `${totalFloors}-floor building`;
+  const where = t(floorNumber != null ? `${floorLabel(floorNumber)} of a ${totalFloors}-floor building` : `${totalFloors}-floor building`);
 
   return (
     <figure className="overflow-hidden rounded-lg bg-mist">
@@ -63,7 +65,7 @@ export function BuildingView({
               aria-hidden="true"
               className="pointer-events-none absolute left-0 top-0 font-display text-sm font-semibold text-ink-soft"
             >
-              {c}
+              {t(c)}
             </span>
           ))}
         </div>
@@ -71,9 +73,9 @@ export function BuildingView({
       <figcaption className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-t border-line px-5 py-3 text-sm">
         <span className="font-semibold">
           {where}
-          {facing ? `, facing ${facing.toLowerCase()}` : ''}
+          {facing ? t(', facing {direction}', { direction: t(facing).toLowerCase() }) : ''}
         </span>
-        {!failed && <span className="text-ink-soft">Drag to look around</span>}
+        {!failed && <span className="text-ink-soft">{t('Drag to look around')}</span>}
       </figcaption>
     </figure>
   );

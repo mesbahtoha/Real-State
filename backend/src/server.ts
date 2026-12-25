@@ -3,7 +3,11 @@ import { env } from './config/env';
 import { prisma } from './config/database';
 
 // Opening a connection to a hosted database can take seconds. Do it now rather than on the first click.
-void Promise.allSettled(Array.from({ length: 5 }, () => prisma.$queryRaw`SELECT 1`));
+const ping = () => prisma.$queryRaw`SELECT 1`;
+ping()
+  .then(() => Promise.all([ping(), ping(), ping(), ping()]))
+  .then(() => console.log('Database connected'))
+  .catch(() => console.error('The database did not answer. Check the internet connection and DATABASE_URL. The API keeps running and tries again on each request.'));
 
 const server = createApp().listen(env.port, () => {
   console.log(`Real Estate API running on port ${env.port} [${env.nodeEnv}]`);

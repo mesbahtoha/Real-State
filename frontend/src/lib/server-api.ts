@@ -1,6 +1,5 @@
 import 'server-only';
 import { cache } from 'react';
-import type { Metadata } from 'next';
 import { connection } from 'next/server';
 import { env } from '@/config/env';
 import type { PaginatedResponse } from '@/types/api';
@@ -81,6 +80,7 @@ export const getFeatured = (limit: number) => list<Property>(`/properties/featur
 export const getLatest = (limit: number) => list<Property>(`/properties/latest?limit=${limit}`);
 export const getSimilar = (slug: string) => optional<Property[]>(`/properties/${seg(slug)}/similar`, []);
 export const getTestimonials = () => optional<Testimonial[]>('/testimonials', []);
+export const getSeo = (pageKey: string) => optional<Partial<SeoSetting>>(`/seo/${pageKey}`, {});
 export const getFaqs = () => list<Faq>('/faqs');
 
 export const getProperty = cache((slug: string) => required<Property>(`/properties/${seg(slug)}`));
@@ -92,20 +92,6 @@ export const getProperties = (query: URLSearchParams) => requiredPage<Property>(
 
 export async function siteName(): Promise<string> {
   return (await getSettings()).siteName || 'Real Estate';
-}
-
-/** Metadata edited under Admin → SEO, falling back to the page's own copy. */
-export async function pageMetadata(pageKey: string, path: string, fallback: { title: string; description: string }): Promise<Metadata> {
-  const seo = await optional<Partial<SeoSetting>>(`/seo/${pageKey}`, {});
-  const title = seo.metaTitle || fallback.title;
-  const description = seo.metaDescription || fallback.description;
-  return {
-    title,
-    description,
-    keywords: seo.keywords || undefined,
-    alternates: { canonical: path },
-    openGraph: { title, description, url: path, images: [seo.ogImage || '/og.jpg'] },
-  };
 }
 
 type Search = Record<string, string | string[] | undefined>;

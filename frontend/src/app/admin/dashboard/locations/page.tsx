@@ -9,6 +9,7 @@ import { RecordForm } from '@/components/admin/FormFields';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog, Dialog } from '@/components/ui/Dialog';
 import { Input } from '@/components/ui/Input';
+import { useT } from '@/i18n/client';
 import { apiErrorMessage } from '@/lib/axios';
 import { cn } from '@/lib/utils';
 import { nameSchema } from '@/schemas/category.schema';
@@ -42,6 +43,7 @@ export default function LocationsAdminPage() {
 }
 
 function LevelColumn({ level, parent, selected, onSelect }: { level: number; parent?: Place; selected?: Place; onSelect: (p: Place | null) => void }) {
+  const t = useT();
   const { noun, plural, list, create, update, remove } = LEVELS[level];
   const qc = useQueryClient();
   const enabled = level === 0 || !!parent;
@@ -51,12 +53,12 @@ function LevelColumn({ level, parent, selected, onSelect }: { level: number; par
   const [editing, setEditing] = useState<Place | null>(null);
   const [deleting, setDeleting] = useState<Place | null>(null);
   const refresh = () => qc.invalidateQueries({ queryKey: key });
-  const onError = (e: unknown) => toast.error(apiErrorMessage(e));
+  const onError = (e: unknown) => toast.error(t(apiErrorMessage(e)));
 
   const add = useMutation({
     mutationFn: () => create(name.trim(), parent?.id ?? ''),
     onSuccess: () => {
-      toast.success(`Added ${name.trim()}`);
+      toast.success(t('Added {noun}', { noun: name.trim() }));
       setName('');
       return refresh();
     },
@@ -65,7 +67,7 @@ function LevelColumn({ level, parent, selected, onSelect }: { level: number; par
   const del = useMutation({
     mutationFn: (p: Place) => remove(p.id),
     onSuccess: (_, p) => {
-      toast.success(`Deleted ${p.name}`);
+      toast.success(t('Deleted {noun}', { noun: t(p.name) }));
       if (selected?.id === p.id) onSelect(null);
       return refresh();
     },
@@ -74,10 +76,10 @@ function LevelColumn({ level, parent, selected, onSelect }: { level: number; par
   });
 
   return (
-    <section aria-label={plural} className="flex flex-col rounded-lg border border-line bg-white">
+    <section aria-label={t(plural)} className="flex flex-col rounded-lg border border-line bg-surface">
       <h2 className="border-b border-line px-4 py-3 font-display text-lg font-semibold">
-        {plural}
-        {parent && <span className="font-sans text-base font-normal text-ink-soft"> in {parent.name}</span>}
+        {t(plural)}
+        {parent && <span className="font-sans text-base font-normal text-ink-soft"> {t('in {name}', { name: t(parent.name) })}</span>}
       </h2>
       {enabled ? (
         <>
@@ -90,22 +92,22 @@ function LevelColumn({ level, parent, selected, onSelect }: { level: number; par
                       <li key={p.id} className={cn('flex items-center rounded-md', selected?.id === p.id ? 'bg-pond-light' : 'hover:bg-mist')}>
                         {level < 3 ? (
                           <button type="button" aria-pressed={selected?.id === p.id} onClick={() => onSelect(p)} className="min-w-0 flex-1 px-2 py-2 text-left font-medium">
-                            {p.name}
+                            {t(p.name)}
                           </button>
                         ) : (
-                          <span className="min-w-0 flex-1 px-2 py-2 font-medium">{p.name}</span>
+                          <span className="min-w-0 flex-1 px-2 py-2 font-medium">{t(p.name)}</span>
                         )}
-                        <button type="button" aria-label={`Rename ${p.name}`} onClick={() => setEditing(p)} className="rounded-md p-2 text-ink-soft hover:text-ink">
+                        <button type="button" aria-label={t('Rename {name}', { name: t(p.name) })} onClick={() => setEditing(p)} className="rounded-md p-2 text-ink-soft hover:text-ink">
                           <Pencil className="h-4 w-4" aria-hidden="true" />
                         </button>
-                        <button type="button" aria-label={`Delete ${p.name}`} onClick={() => setDeleting(p)} className="rounded-md p-2 text-ink-soft hover:text-flame">
+                        <button type="button" aria-label={t('Delete {name}', { name: t(p.name) })} onClick={() => setDeleting(p)} className="rounded-md p-2 text-ink-soft hover:text-flame">
                           <Trash2 className="h-4 w-4" aria-hidden="true" />
                         </button>
                       </li>
                     ))}
                   </ul>
                 ) : (
-                  <p className="p-2 text-ink-soft">None yet. Add the first below.</p>
+                  <p className="p-2 text-ink-soft">{t('None yet. Add the first below.')}</p>
                 )
               }
             </QueryView>
@@ -118,17 +120,17 @@ function LevelColumn({ level, parent, selected, onSelect }: { level: number; par
             }}
           >
             <div className="min-w-0 flex-1">
-              <Input aria-label={`New ${noun}`} placeholder={`New ${noun}`} value={name} onChange={(e) => setName(e.target.value)} maxLength={100} />
+              <Input aria-label={t('New {noun}', { noun: t(noun) })} placeholder={t('New {noun}', { noun: t(noun) })} value={name} onChange={(e) => setName(e.target.value)} maxLength={100} />
             </div>
             <Button type="submit" loading={add.isPending} disabled={name.trim().length < 2} className="px-4">
-              Add
+              {t('Add')}
             </Button>
           </form>
         </>
       ) : (
-        <p className="p-4 text-ink-soft">Choose {level === 2 ? 'a district' : level === 3 ? 'an upazila' : 'a division'} first.</p>
+        <p className="p-4 text-ink-soft">{t(level === 2 ? 'Choose a district first.' : level === 3 ? 'Choose an upazila first.' : 'Choose a division first.')}</p>
       )}
-      <Dialog open={!!editing} onClose={() => setEditing(null)} title={`Rename ${noun}`}>
+      <Dialog open={!!editing} onClose={() => setEditing(null)} title={t('Rename {name}', { name: t(noun) })}>
         {editing && (
           <RecordForm
             schema={nameSchema}
@@ -137,7 +139,7 @@ function LevelColumn({ level, parent, selected, onSelect }: { level: number; par
             submitLabel="Save changes"
             onSave={async (payload) => {
               await update(editing.id, payload);
-              toast.success('Saved changes');
+              toast.success(t('Saved changes'));
               if (selected?.id === editing.id) onSelect({ ...editing, name: String(payload.name) });
               setEditing(null);
               await refresh();
@@ -148,9 +150,9 @@ function LevelColumn({ level, parent, selected, onSelect }: { level: number; par
       <ConfirmDialog
         open={!!deleting}
         danger
-        title={`Delete ${noun}`}
-        description={deleting ? `Delete “${deleting.name}”? This cannot be undone.` : ''}
-        confirmLabel={`Delete ${noun}`}
+        title={t('Delete {noun}', { noun: t(noun) })}
+        description={deleting ? t('Delete “{name}”? This cannot be undone.', { name: t(deleting.name) }) : ''}
+        confirmLabel={t('Delete {noun}', { noun: t(noun) })}
         loading={del.isPending}
         onCancel={() => setDeleting(null)}
         onConfirm={() => deleting && del.mutate(deleting)}

@@ -1,9 +1,7 @@
 import 'dotenv/config';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../src/config/database';
 import { hashPassword } from '../src/utils/password';
 import { toSlug } from '../src/utils/slug';
-
-const prisma = new PrismaClient();
 
 async function main() {
   const adminEmail = (process.env.ADMIN_EMAIL ?? 'admin@example.com').trim().toLowerCase();

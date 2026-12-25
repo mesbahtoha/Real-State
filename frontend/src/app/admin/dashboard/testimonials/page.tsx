@@ -25,7 +25,7 @@ export default function TestimonialsAdminPage() {
       columns={[
         { header: 'Name', render: (t) => <span className="font-semibold">{t.name}</span> },
         { header: 'Review', render: (t) => <span className="line-clamp-2 max-w-lg text-ink-soft">{t.review}</span> },
-        { header: 'Rating', render: (t) => (t.rating ? `${t.rating} of 5` : '—') },
+        { header: 'Rating', render: (t) => (t.rating ? `${t.rating} / 5` : '—') },
       ]}
     />
   );

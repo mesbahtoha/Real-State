@@ -5,10 +5,12 @@ import { toast } from 'sonner';
 import { AdminHeading, Panel, QueryView } from '@/components/admin/AdminKit';
 import { CrudPage } from '@/components/admin/CrudPage';
 import { RecordForm } from '@/components/admin/FormFields';
+import { useT } from '@/i18n/client';
 import { settingsSchema, socialSchema } from '@/schemas/cms.schema';
 import { settingsService, socialService } from '@/services/cms.service';
 
 export default function SettingsAdminPage() {
+  const t = useT();
   const qc = useQueryClient();
   const query = useQuery({ queryKey: ['admin-settings'], queryFn: settingsService.get });
   return (
@@ -35,7 +37,7 @@ export default function SettingsAdminPage() {
               ]}
               onSave={async (payload) => {
                 await settingsService.update(payload);
-                toast.success('Saved changes');
+                toast.success(t('Saved changes'));
                 await qc.invalidateQueries({ queryKey: ['admin-settings'] });
               }}
             />

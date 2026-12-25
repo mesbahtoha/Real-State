@@ -1,5 +1,6 @@
 import type { MetadataRoute } from 'next';
 import { env } from '@/config/env';
+import { LANGS, localHref } from '@/i18n/core';
 import { getCategories, getLocationTree, getProperties } from '@/lib/server-api';
 import type { Property } from '@/types/property';
 
@@ -24,11 +25,15 @@ async function allProperties(): Promise<Property[]> {
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const [properties, categories, divisions] = await Promise.all([allProperties(), getCategories(), getLocationTree()]);
-  const at = (path: string) => `${env.siteUrl}${path}`;
+  /** Each page once per language, each naming the other. */
+  const both = (path: string, lastModified?: string): MetadataRoute.Sitemap => {
+    const languages = Object.fromEntries(LANGS.map((lang) => [lang, env.siteUrl + localHref(lang, path)]));
+    return LANGS.map((lang) => ({ url: languages[lang], lastModified, alternates: { languages } }));
+  };
   return [
-    ...['', '/properties', '/categories', '/locations', '/about', '/contact', '/faq'].map((path) => ({ url: at(path) })),
-    ...categories.map((c) => ({ url: at(`/categories/${c.slug}`) })),
-    ...divisions.flatMap((d) => d.districts).filter((d) => d.propertyCount).map((d) => ({ url: at(`/locations/${d.slug}`) })),
-    ...properties.map((p) => ({ url: at(`/properties/${p.slug}`), lastModified: p.updatedAt })),
+    ...['/', '/properties', '/categories', '/locations', '/about', '/contact', '/faq'].flatMap((path) => both(path)),
+    ...categories.flatMap((c) => both(`/categories/${c.slug}`)),
+    ...divisions.flatMap((d) => d.districts).filter((d) => d.propertyCount).flatMap((d) => both(`/locations/${d.slug}`)),
+    ...properties.flatMap((p) => both(`/properties/${p.slug}`, p.updatedAt)),
   ];
 }

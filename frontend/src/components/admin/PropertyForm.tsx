@@ -16,6 +16,7 @@ import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 import { SmartImage } from '@/components/ui/SmartImage';
 import { Textarea } from '@/components/ui/Textarea';
+import { useT } from '@/i18n/client';
 import { apiErrorMessage } from '@/lib/axios';
 import { PRICE_TYPE_LABELS, PURPOSE_LABELS, STATUS_LABELS, toOptions } from '@/lib/constants';
 import { prepareImage } from '@/lib/image';
@@ -53,6 +54,7 @@ function toForm(p?: Property): FormValues {
 }
 
 export function PropertyForm({ property }: { property?: Property }) {
+  const t = useT();
   const router = useRouter();
   const qc = useQueryClient();
   const [images, setImages] = useState(property?.images ?? []);
@@ -83,13 +85,13 @@ export function PropertyForm({ property }: { property?: Property }) {
     let sent = 0;
     try {
       for (const file of files) {
-        setProgress(`Uploading photo ${sent + 1} of ${files.length}`);
+        setProgress(t(`Uploading photo ${sent + 1} of ${files.length}`));
         setImages(await propertyService.uploadImages(property.id, [await prepareImage(file)]));
         sent++;
       }
-      toast.success(`Added ${plural(sent, 'photo')}`);
+      toast.success(t('Added {noun}', { noun: t(plural(sent, 'photo')) }));
     } catch (e) {
-      toast.error(`${sent ? `Added ${sent} of ${files.length}. ` : ''}${apiErrorMessage(e)}`);
+      toast.error(`${sent ? `${t(`Added ${sent} of ${files.length}.`)} ` : ''}${t(apiErrorMessage(e))}`);
     } finally {
       setProgress(null);
       void qc.invalidateQueries({ queryKey: ['admin-properties'] });
@@ -101,21 +103,21 @@ export function PropertyForm({ property }: { property?: Property }) {
     try {
       saved = property ? await propertyService.update(property.id, payload) : await propertyService.create(payload);
     } catch (e) {
-      toast.error(apiErrorMessage(e));
+      toast.error(t(apiErrorMessage(e)));
       // Tells react-hook-form that this attempt failed, so the form still counts as unsaved.
       throw e;
     }
     let sent = 0;
     try {
       for (const { file } of waiting) {
-        setProgress(`Uploading photo ${sent + 1} of ${waiting.length}`);
+        setProgress(t(`Uploading photo ${sent + 1} of ${waiting.length}`));
         await propertyService.uploadImages(saved.id, [await prepareImage(file)]);
         sent++;
       }
-      toast.success(property ? 'Saved changes' : 'Added property');
+      toast.success(t(property ? 'Saved changes' : 'Added property'));
     } catch (e) {
       // The listing itself is safe; say which part is missing and stay where photos can be added again.
-      toast.error(`Saved the property, but ${plural(waiting.length - sent, 'photo')} did not upload. ${apiErrorMessage(e)}`);
+      toast.error(`${t('Saved the property, but {photos} did not upload.', { photos: t(plural(waiting.length - sent, 'photo')) })} ${t(apiErrorMessage(e))}`);
     }
     await Promise.all(['admin-properties', 'dashboard'].map((k) => qc.invalidateQueries({ queryKey: [k] })));
     router.push(sent < waiting.length && !property ? `${LIST}/${saved.id}/edit` : LIST);
@@ -131,10 +133,10 @@ export function PropertyForm({ property }: { property?: Property }) {
   return (
     <form
       noValidate
-      aria-label={property ? 'Edit property' : 'Add property'}
+      aria-label={t(property ? 'Edit property' : 'Add property')}
       onSubmit={(e) =>
         handleSubmit(save, () => {
-          toast.error('Some fields need another look');
+          toast.error(t('Some fields need another look'));
         })(e).catch(() => {})
       }
       className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]"
@@ -144,23 +146,23 @@ export function PropertyForm({ property }: { property?: Property }) {
           <div className="space-y-4">
             {property && <ImageManager propertyId={property.id} images={images} onChange={setImages} />}
             {!!waiting.length && (
-              <ul aria-label="Photos to upload" className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              <ul aria-label={t('Photos to upload')} className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                 {waiting.map((w, i) => (
                   <li key={w.preview} className="overflow-hidden rounded-md border border-line">
                     <div className="relative aspect-[4/3] bg-mist-deep">
-                      <SmartImage src={w.preview} alt={`Photo ${i + 1}: ${w.file.name}`} fill className="object-cover" />
-                      {i === 0 && <span className="absolute left-2 top-2 rounded bg-sun px-2 py-0.5 text-sm font-semibold">Cover</span>}
+                      <SmartImage src={w.preview} alt={`${t(`Photo ${i + 1}`)}: ${w.file.name}`} fill className="object-cover" />
+                      {i === 0 && <span className="absolute left-2 top-2 rounded bg-sun text-onsun px-2 py-0.5 text-sm font-semibold">{t('Cover')}</span>}
                     </div>
                     <div className="flex justify-between">
-                      <Button variant="ghost" size="sm" className="px-2.5" aria-label={`Use photo ${i + 1} as cover`} title="Use as cover" disabled={i === 0 || isSubmitting} onClick={() => setWaiting([w, ...waiting.filter((x) => x !== w)])}>
+                      <Button variant="ghost" size="sm" className="px-2.5" aria-label={t(`Use photo ${i + 1} as cover`)} title={t('Use as cover')} disabled={i === 0 || isSubmitting} onClick={() => setWaiting([w, ...waiting.filter((x) => x !== w)])}>
                         <Star className="h-4 w-4" aria-hidden="true" />
                       </Button>
                       <Button
                         variant="ghost"
                         size="sm"
                         className="px-2.5 text-flame"
-                        aria-label={`Remove photo ${i + 1}`}
-                        title="Remove"
+                        aria-label={t(`Remove photo ${i + 1}`)}
+                        title={t('Remove')}
                         disabled={isSubmitting}
                         onClick={() => {
                           URL.revokeObjectURL(w.preview);
@@ -199,7 +201,7 @@ export function PropertyForm({ property }: { property?: Property }) {
 
         <Panel title="Price">
           <div className="grid gap-4 sm:grid-cols-2">
-            {number('price', 'Price in taka', /^\d+(\.\d+)?$/.test(price) ? `Shown as ${formatPrice(price, priceType)}` : 'Digits only. Leave empty for “Call for price”.')}
+            {number('price', 'Price in taka', /^\d+(\.\d+)?$/.test(price) ? t('Shown as {price}', { price: t(formatPrice(price, priceType)) }) : 'Digits only. Leave empty for “Call for price”.')}
             <Select label="Price is" options={toOptions(PRICE_TYPE_LABELS)} {...register('priceType')} />
           </div>
         </Panel>
@@ -243,7 +245,7 @@ export function PropertyForm({ property }: { property?: Property }) {
                       checked={field.value.includes(a.value)}
                       onChange={(e) => field.onChange(e.target.checked ? [...field.value, a.value] : field.value.filter((x) => x !== a.value))}
                     />
-                    {a.label}
+                    {t(a.label)}
                   </label>
                 ))}
               </div>
@@ -263,16 +265,16 @@ export function PropertyForm({ property }: { property?: Property }) {
         <div className="space-y-4">
           <Select label="Status" options={toOptions(STATUS_LABELS)} hint="Drafts and archived listings are hidden from visitors." {...register('status')} />
           <label className="flex items-center gap-2.5 font-medium">
-            <input type="checkbox" className="h-5 w-5 accent-pond" {...register('isFeatured')} /> Feature on the homepage
+            <input type="checkbox" className="h-5 w-5 accent-pond" {...register('isFeatured')} /> {t('Feature on the homepage')}
           </label>
           <label className="flex items-center gap-2.5 font-medium">
-            <input type="checkbox" className="h-5 w-5 accent-pond" {...register('isVerified')} /> We have verified the details
+            <input type="checkbox" className="h-5 w-5 accent-pond" {...register('isVerified')} /> {t('We have verified the details')}
           </label>
           <Button type="submit" className="w-full" loading={isSubmitting}>
-            {progress && isSubmitting ? progress : property ? 'Save changes' : 'Add property'}
+            {progress && isSubmitting ? progress : t(property ? 'Save changes' : 'Add property')}
           </Button>
           <ButtonLink href={LIST} variant="ghost" className="w-full">
-            Cancel
+            {t('Cancel')}
           </ButtonLink>
         </div>
       </Panel>
