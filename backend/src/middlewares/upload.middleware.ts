@@ -2,23 +2,17 @@ import multer from 'multer';
 import { ALLOWED_IMAGE_MIMES, MAX_IMAGE_SIZE_BYTES } from '../config/constants';
 import { AppError } from '../utils/AppError';
 
-const storage = multer.memoryStorage();
-
-function fileFilter(_req: Express.Request, file: Express.Multer.File, cb: multer.FileFilterCallback) {
-  if ((ALLOWED_IMAGE_MIMES as readonly string[]).includes(file.mimetype)) {
-    cb(null, true);
-  } else {
-    cb(new AppError(400, `Invalid file type. Allowed: JPEG, PNG, WEBP`));
-  }
+function imagesOnly(_req: Express.Request, file: Express.Multer.File, cb: multer.FileFilterCallback) {
+  if ((ALLOWED_IMAGE_MIMES as readonly string[]).includes(file.mimetype)) cb(null, true);
+  else cb(AppError.badRequest('Invalid file type. Allowed: JPEG, PNG, WEBP'));
 }
 
-export const uploadImage = multer({
-  storage,
-  limits: { fileSize: MAX_IMAGE_SIZE_BYTES, files: 10 },
-  fileFilter,
-});
+const imageUpload = (files: number) =>
+  multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: MAX_IMAGE_SIZE_BYTES, files },
+    fileFilter: imagesOnly,
+  });
 
-export const uploadMedia = multer({
-  storage,
-  limits: { fileSize: 10 * 1024 * 1024, files: 5 },
-});
+export const uploadImage = imageUpload(10);
+export const uploadMedia = imageUpload(5);

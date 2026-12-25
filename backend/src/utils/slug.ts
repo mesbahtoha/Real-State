@@ -8,8 +8,7 @@ export async function uniqueSlug(
   base: string,
   exists: (slug: string) => Promise<boolean>
 ): Promise<string> {
-  let slug = toSlug(base);
-  if (!slug) slug = 'item';
+  const slug = toSlug(base) || 'item';
   let candidate = slug;
   let counter = 2;
   while (await exists(candidate)) {

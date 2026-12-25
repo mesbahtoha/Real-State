@@ -1,8 +1,4 @@
 import { z } from 'zod';
+import { paginationQuery } from '../../utils/validation';
 
-export const idParam = z.object({ id: z.string().min(1) });
-export const mediaQuerySchema = z.object({
-  page: z.coerce.number().int().min(1).default(1),
-  limit: z.coerce.number().int().min(1).max(100).default(12),
-  type: z.enum(['IMAGE', 'VIDEO', 'DOCUMENT']).optional(),
-});
+export const mediaQuerySchema = paginationQuery.extend({ type: z.enum(['IMAGE', 'VIDEO', 'DOCUMENT']).optional() });

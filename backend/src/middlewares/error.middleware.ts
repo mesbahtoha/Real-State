@@ -1,15 +1,30 @@
 import { NextFunction, Request, Response } from 'express';
 import { Prisma } from '@prisma/client';
-import { AppError } from '../utils/AppError';
+import multer from 'multer';
 import { env } from '../config/env';
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-export function errorHandler(err: any, _req: Request, res: Response, _next: NextFunction) {
-  let statusCode = err?.statusCode ?? 500;
-  let message = err?.message ?? 'Internal server error';
-  let errors = err?.errors as Array<{ field?: string; message: string }> | undefined;
+type FieldError = { field?: string; message: string };
 
-  if (err instanceof Prisma.PrismaClientKnownRequestError) {
+const MULTER_MESSAGES: Record<string, string> = {
+  LIMIT_FILE_SIZE: 'File is too large. The limit is 5MB per image.',
+  LIMIT_FILE_COUNT: 'Too many files in one upload.',
+  LIMIT_UNEXPECTED_FILE: 'Too many files in one upload, or an unexpected file field.',
+};
+
+// Express identifies error handlers by their four arguments.
+export function errorHandler(err: any, _req: Request, res: Response, _next: NextFunction) {
+  let statusCode: number = err?.statusCode ?? err?.status ?? 500;
+  let message: string = err?.message ?? 'Internal server error';
+  let errors: FieldError[] | undefined = err?.errors;
+
+  if (err instanceof multer.MulterError) {
+    statusCode = err.code === 'LIMIT_FILE_SIZE' ? 413 : 400;
+    message = MULTER_MESSAGES[err.code] ?? 'Upload failed.';
+  } else if (err?.type === 'entity.parse.failed') {
+    statusCode = 400;
+    message = 'Request body is not valid JSON.';
+  } else if (err instanceof Prisma.PrismaClientKnownRequestError) {
+    errors = undefined;
     if (err.code === 'P2002') {
       statusCode = 409;
       message = 'Duplicate value. A record with these details already exists.';
@@ -20,31 +35,22 @@ export function errorHandler(err: any, _req: Request, res: Response, _next: Next
       statusCode = 400;
       message = 'Invalid reference. Related record does not exist.';
     } else {
-      statusCode = 400;
+      statusCode = 500;
       message = 'Database request failed.';
-    }
-    if (!env.isProduction) {
-      // attach prisma meta only in non-production for debugging (never raw to prod clients)
-      errors = [{ message: `Prisma ${err.code}` }];
     }
   } else if (err instanceof Prisma.PrismaClientValidationError) {
     statusCode = 400;
     message = 'Invalid data sent to database.';
   }
 
-  if (statusCode === 500 && env.isProduction) {
-    message = 'Internal server error';
-    errors = undefined;
-  }
-
-  if (!env.isProduction && statusCode === 500) {
-    // eslint-disable-next-line no-console
+  if (statusCode >= 500) {
+    // Always log server faults; without this a production 500 leaves no trace.
     console.error(err);
+    if (env.isProduction && !err?.isOperational) {
+      message = 'Internal server error';
+      errors = undefined;
+    }
   }
 
-  res.status(statusCode).json({
-    success: false,
-    message,
-    ...(errors ? { errors } : {}),
-  });
+  res.status(statusCode).json({ success: false, message, ...(errors?.length ? { errors } : {}) });
 }

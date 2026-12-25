@@ -1,29 +1,21 @@
 import { z } from 'zod';
+import { optionalEmail, optionalId, optionalText, paginationQuery, phoneNumber } from '../../utils/validation';
 
-const bdPhone = z.string().regex(/^[+\d][\d\s-]{6,20}$/, 'Valid phone number is required');
+const status = z.enum(['NEW', 'CONTACTED', 'INTERESTED', 'FOLLOW_UP', 'CLOSED', 'CANCELLED']);
 
 export const createLeadSchema = z.object({
-  propertyId: z.string().min(1).optional(),
-  name: z.string().min(2).max(100),
-  phone: bdPhone,
-  email: z.string().email().optional().or(z.literal('')),
-  message: z.string().max(2000).optional(),
-  source: z.string().max(100).optional(),
+  propertyId: optionalId(),
+  name: z.string().trim().min(2, 'Enter your name').max(100),
+  phone: phoneNumber,
+  email: optionalEmail(),
+  message: optionalText(2000),
+  source: optionalText(100),
 });
+export type CreateLeadInput = z.infer<typeof createLeadSchema>;
 
-export const whatsappClickSchema = z.object({
-  propertyId: z.string().min(1).optional(),
-});
-
-export const leadStatusSchema = z.object({
-  status: z.enum(['NEW', 'CONTACTED', 'INTERESTED', 'FOLLOW_UP', 'CLOSED', 'CANCELLED']),
-});
-
-export const leadQuerySchema = z.object({
-  page: z.coerce.number().int().min(1).default(1),
-  limit: z.coerce.number().int().min(1).max(100).default(12),
-  status: z.enum(['NEW', 'CONTACTED', 'INTERESTED', 'FOLLOW_UP', 'CLOSED', 'CANCELLED']).optional(),
+export const whatsappClickSchema = z.object({ propertyId: optionalId() });
+export const leadStatusSchema = z.object({ status });
+export const leadQuerySchema = paginationQuery.extend({
+  status: status.optional(),
   propertyId: z.string().optional(),
 });
-
-export const idParam = z.object({ id: z.string().min(1) });

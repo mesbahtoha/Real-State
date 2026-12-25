@@ -4,9 +4,9 @@ import { getPagination } from '../../utils/pagination';
 export const activityService = {
   async list(query: {
     page?: number; limit?: number; adminId?: string; action?: string;
-    entity?: string; entityId?: string; dateFrom?: string; dateTo?: string;
+    entity?: string; entityId?: string; dateFrom?: Date; dateTo?: Date;
   }) {
-    const { page, limit, skip } = getPagination(query as any);
+    const { page, limit, skip } = getPagination(query);
     const where: Record<string, any> = {};
     if (query.adminId) where.adminId = query.adminId;
     if (query.action) where.action = query.action;
@@ -14,8 +14,8 @@ export const activityService = {
     if (query.entityId) where.entityId = query.entityId;
     if (query.dateFrom || query.dateTo) {
       where.createdAt = {};
-      if (query.dateFrom) where.createdAt.gte = new Date(query.dateFrom);
-      if (query.dateTo) where.createdAt.lte = new Date(query.dateTo);
+      if (query.dateFrom) where.createdAt.gte = query.dateFrom;
+      if (query.dateTo) where.createdAt.lte = query.dateTo;
     }
     const [total, rows] = await Promise.all([
       prisma.activityLog.count({ where }),

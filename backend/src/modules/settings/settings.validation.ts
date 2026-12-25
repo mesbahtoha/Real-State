@@ -1,23 +1,28 @@
 import { z } from 'zod';
+import { optionalEmail, optionalText, optionalUrl } from '../../utils/validation';
 
 export const updateSettingsSchema = z.object({
-  siteName: z.string().max(200).optional(),
-  logoUrl: z.string().url().optional().or(z.literal('')),
-  faviconUrl: z.string().url().optional().or(z.literal('')),
-  siteTitle: z.string().max(300).optional(),
-  siteDescription: z.string().max(1000).optional(),
-  phone: z.string().max(30).optional(),
-  whatsappNumber: z.string().max(30).optional(),
-  email: z.string().email().optional().or(z.literal('')),
-  address: z.string().max(1000).optional(),
-  openingHours: z.string().max(300).optional(),
+  siteName: optionalText(200),
+  logoUrl: optionalUrl(),
+  faviconUrl: optionalUrl(),
+  siteTitle: optionalText(300),
+  siteDescription: optionalText(1000),
+  phone: optionalText(30),
+  whatsappNumber: optionalText(30),
+  email: optionalEmail(),
+  address: optionalText(1000),
+  openingHours: optionalText(300),
 });
 
+const social = {
+  platform: z.string().trim().toLowerCase().min(2).max(50),
+  url: z.url({ protocol: /^https?$/, message: 'Must be a valid http(s) URL' }),
+};
 export const createSocialSchema = z.object({
-  platform: z.string().min(2).max(50),
-  url: z.string().url(),
+  ...social,
   isActive: z.boolean().default(true),
   sortOrder: z.coerce.number().int().default(0),
 });
-export const updateSocialSchema = createSocialSchema.partial();
-export const idParam = z.object({ id: z.string().min(1) });
+export const updateSocialSchema = z
+  .object({ ...social, isActive: z.boolean(), sortOrder: z.coerce.number().int() })
+  .partial();

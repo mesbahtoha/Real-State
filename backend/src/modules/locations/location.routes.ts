@@ -4,8 +4,9 @@ import * as c from './location.controller';
 import {
   createDivisionSchema, updateDivisionSchema, createDistrictSchema, updateDistrictSchema,
   createUpazilaSchema, updateUpazilaSchema, createAreaSchema, updateAreaSchema,
-  idParam, divisionIdParam, districtIdParam, upazilaIdParam, slugParam,
+  divisionIdParam, districtIdParam, upazilaIdParam, slugParam,
 } from './location.validation';
+import { idParam } from '../../utils/validation';
 
 const publicRouter = Router();
 publicRouter.get('/divisions', c.getDivisions);

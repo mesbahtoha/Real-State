@@ -1,7 +1,8 @@
 import { Router } from 'express';
 import { validate } from '../../middlewares/validate.middleware';
 import * as c from './faq.controller';
-import { createFaqSchema, updateFaqSchema, idParam } from './faq.validation';
+import { createFaqSchema, updateFaqSchema } from './faq.validation';
+import { idParam } from '../../utils/validation';
 
 const publicRouter = Router();
 publicRouter.get('/', c.listPublic);

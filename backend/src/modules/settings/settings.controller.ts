@@ -23,12 +23,12 @@ export const listSocialAdmin = asyncHandler(async (_req: Request, res: Response)
   return success(res, { message: 'Social links fetched', data: await settingsService.socialAdmin() });
 });
 export const createSocial = asyncHandler(async (req: Request, res: Response) => {
-  return success(res, { statusCode: 201, message: 'Social link created', data: await settingsService.createSocial(req.body) });
+  return success(res, { statusCode: 201, message: 'Social link created', data: await settingsService.createSocial(req.body, req.admin?.id) });
 });
 export const updateSocial = asyncHandler(async (req: Request, res: Response) => {
-  return success(res, { message: 'Social link updated', data: await settingsService.updateSocial(req.params.id, req.body) });
+  return success(res, { message: 'Social link updated', data: await settingsService.updateSocial(req.params.id, req.body, req.admin?.id) });
 });
 export const deleteSocial = asyncHandler(async (req: Request, res: Response) => {
-  await settingsService.deleteSocial(req.params.id);
+  await settingsService.deleteSocial(req.params.id, req.admin?.id);
   return success(res, { message: 'Social link deleted', data: null });
 });

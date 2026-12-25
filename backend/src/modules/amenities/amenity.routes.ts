@@ -1,7 +1,8 @@
 import { Router } from 'express';
 import { validate } from '../../middlewares/validate.middleware';
 import * as c from './amenity.controller';
-import { createAmenitySchema, updateAmenitySchema, idParam } from './amenity.validation';
+import { createAmenitySchema, updateAmenitySchema } from './amenity.validation';
+import { idParam } from '../../utils/validation';
 
 const publicRouter = Router();
 publicRouter.get('/', c.listPublic);

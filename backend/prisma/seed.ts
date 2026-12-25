@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import { PrismaClient } from '@prisma/client';
 import { hashPassword } from '../src/utils/password';
 import { toSlug } from '../src/utils/slug';
@@ -5,17 +6,24 @@ import { toSlug } from '../src/utils/slug';
 const prisma = new PrismaClient();
 
 async function main() {
-  const adminEmail = process.env.ADMIN_EMAIL ?? 'admin@example.com';
-  const adminPassword = process.env.ADMIN_PASSWORD ?? 'REMOVED';
+  const adminEmail = (process.env.ADMIN_EMAIL ?? 'admin@example.com').trim().toLowerCase();
+  const adminPassword = process.env.ADMIN_PASSWORD;
   const adminName = process.env.ADMIN_NAME ?? 'Administrator';
+  if (!adminPassword || adminPassword.length < 8) {
+    throw new Error('Set ADMIN_PASSWORD (at least 8 characters) before seeding');
+  }
 
-  const passwordHash = await hashPassword(adminPassword);
-  await prisma.admin.upsert({
-    where: { email: adminEmail },
-    update: { name: adminName, passwordHash, role: 'SUPER_ADMIN', isActive: true },
-    create: { name: adminName, email: adminEmail, passwordHash, role: 'SUPER_ADMIN', isActive: true },
-  });
-  console.log(`Seeded admin: ${adminEmail}`);
+  // Re-seeding keeps an existing password. Set ADMIN_RESET_PASSWORD=true to overwrite it.
+  const existingAdmin = await prisma.admin.findUnique({ where: { email: adminEmail } });
+  if (!existingAdmin || process.env.ADMIN_RESET_PASSWORD === 'true') {
+    const passwordHash = await hashPassword(adminPassword);
+    await prisma.admin.upsert({
+      where: { email: adminEmail },
+      update: { passwordHash, role: 'SUPER_ADMIN', isActive: true },
+      create: { name: adminName, email: adminEmail, passwordHash, role: 'SUPER_ADMIN' },
+    });
+    console.log(`${existingAdmin ? 'Password reset for' : 'Created'} admin: ${adminEmail}`);
+  }
 
   // Categories
   const categories = [
@@ -121,22 +129,37 @@ async function main() {
   }
 
   // SEO defaults
-  for (const pageKey of ['home', 'properties', 'about', 'contact', 'faq']) {
-    await prisma.seoSetting.upsert({
-      where: { pageKey },
-      update: {},
-      create: { pageKey, metaTitle: `Real Estate — ${pageKey}`, metaDescription: `Best real estate ${pageKey} page.` },
+  const seo: Record<string, { metaTitle: string; metaDescription: string }> = {
+    home: {
+      metaTitle: 'Flats, houses, land and offices across Bangladesh',
+      metaDescription: 'Search flats, houses, land and commercial space to buy, rent or lease across Bangladesh, then book a visit.',
+    },
+    properties: {
+      metaTitle: 'Properties for sale and rent',
+      metaDescription: 'Filter listings by price, size, bedrooms and location to find a property that fits.',
+    },
+    about: { metaTitle: 'About us', metaDescription: 'Who we are and how we help you buy, rent and lease property.' },
+    contact: { metaTitle: 'Contact', metaDescription: 'Call, message or write to us about a property.' },
+    faq: { metaTitle: 'Common questions', metaDescription: 'Answers about listings, visits and prices.' },
+  };
+  for (const [pageKey, copy] of Object.entries(seo)) {
+    await prisma.seoSetting.upsert({ where: { pageKey }, update: {}, create: { pageKey, ...copy } });
+    // Earlier versions seeded placeholder text. Replace it only where nobody has edited it.
+    await prisma.seoSetting.updateMany({
+      where: { pageKey, metaTitle: `Real Estate — ${pageKey}`, metaDescription: `Best real estate ${pageKey} page.` },
+      data: copy,
     });
   }
 
-  // Social links
+  // Social links stay hidden until an admin enters the real address.
   for (const platform of ['facebook', 'youtube', 'instagram', 'linkedin']) {
     await prisma.socialLink.upsert({
       where: { platform },
       update: {},
-      create: { platform, url: 'https://example.com' },
+      create: { platform, url: 'https://example.com', isActive: false },
     });
   }
+  await prisma.socialLink.updateMany({ where: { url: 'https://example.com' }, data: { isActive: false } });
 
   console.log('Seed completed.');
 }

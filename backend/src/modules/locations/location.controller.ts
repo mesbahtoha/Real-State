@@ -27,10 +27,10 @@ export const createDivision = asyncHandler(async (req: Request, res: Response) =
   return success(res, { statusCode: 201, message: 'Division created', data: await locationService.createDivision(req.body.name, req.admin?.id) });
 });
 export const updateDivision = asyncHandler(async (req: Request, res: Response) => {
-  return success(res, { message: 'Division updated', data: await locationService.updateDivision(req.params.id, req.body) });
+  return success(res, { message: 'Division updated', data: await locationService.updateDivision(req.params.id, req.body, req.admin?.id) });
 });
 export const deleteDivision = asyncHandler(async (req: Request, res: Response) => {
-  await locationService.deleteDivision(req.params.id);
+  await locationService.deleteDivision(req.params.id, req.admin?.id);
   return success(res, { message: 'Division deleted', data: null });
 });
 
@@ -38,36 +38,31 @@ export const createDistrict = asyncHandler(async (req: Request, res: Response) =
   return success(res, { statusCode: 201, message: 'District created', data: await locationService.createDistrict(req.body, req.admin?.id) });
 });
 export const updateDistrict = asyncHandler(async (req: Request, res: Response) => {
-  return success(res, { message: 'District updated', data: await locationService.updateDistrict(req.params.id, req.body) });
+  return success(res, { message: 'District updated', data: await locationService.updateDistrict(req.params.id, req.body, req.admin?.id) });
 });
 export const deleteDistrict = asyncHandler(async (req: Request, res: Response) => {
-  await locationService.deleteDistrict(req.params.id);
+  await locationService.deleteDistrict(req.params.id, req.admin?.id);
   return success(res, { message: 'District deleted', data: null });
 });
 
 export const createUpazila = asyncHandler(async (req: Request, res: Response) => {
-  return success(res, { statusCode: 201, message: 'Upazila created', data: await locationService.createUpazila(req.body) });
+  return success(res, { statusCode: 201, message: 'Upazila created', data: await locationService.createUpazila(req.body, req.admin?.id) });
 });
 export const updateUpazila = asyncHandler(async (req: Request, res: Response) => {
-  return success(res, { message: 'Upazila updated', data: await locationService.updateUpazila(req.params.id, req.body) });
+  return success(res, { message: 'Upazila updated', data: await locationService.updateUpazila(req.params.id, req.body, req.admin?.id) });
 });
 export const deleteUpazila = asyncHandler(async (req: Request, res: Response) => {
-  await locationService.deleteUpazila(req.params.id);
+  await locationService.deleteUpazila(req.params.id, req.admin?.id);
   return success(res, { message: 'Upazila deleted', data: null });
 });
 
 export const createArea = asyncHandler(async (req: Request, res: Response) => {
-  return success(res, { statusCode: 201, message: 'Area created', data: await locationService.createArea(req.body) });
+  return success(res, { statusCode: 201, message: 'Area created', data: await locationService.createArea(req.body, req.admin?.id) });
 });
 export const updateArea = asyncHandler(async (req: Request, res: Response) => {
-  return success(res, { message: 'Area updated', data: await locationService.updateArea(req.params.id, req.body) });
+  return success(res, { message: 'Area updated', data: await locationService.updateArea(req.params.id, req.body, req.admin?.id) });
 });
 export const deleteArea = asyncHandler(async (req: Request, res: Response) => {
-  await locationService.deleteArea(req.params.id);
+  await locationService.deleteArea(req.params.id, req.admin?.id);
   return success(res, { message: 'Area deleted', data: null });
 });
-
-export const divisionController = { getDivisions };
-export const districtController = { getDistricts };
-export const upazilaController = { getUpazilas };
-export const areaController = { getAreas };

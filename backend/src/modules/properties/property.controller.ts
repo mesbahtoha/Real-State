@@ -3,7 +3,8 @@ import { asyncHandler } from '../../utils/asyncHandler';
 import { AppError } from '../../utils/AppError';
 import { success, paginated } from '../../utils/response';
 import { propertyService } from './property.service';
-import { uploadBufferToCloudinary, deleteFromCloudinary, isCloudinaryConfigured } from '../../utils/cloudinary';
+import { uploadImages as storeImages } from '../../utils/cloudinary';
+import { listLimitQuery } from './property.validation';
 
 // public
 export const listPublic = asyncHandler(async (req: Request, res: Response) => {
@@ -14,11 +15,11 @@ export const getBySlug = asyncHandler(async (req: Request, res: Response) => {
   return success(res, { message: 'Property fetched', data: await propertyService.getPublicBySlug(req.params.slug) });
 });
 export const featured = asyncHandler(async (req: Request, res: Response) => {
-  const limit = Math.min(parseInt(String(req.query.limit ?? '8'), 10) || 8, 24);
+  const { limit } = listLimitQuery.parse(req.query);
   return success(res, { message: 'Featured properties fetched', data: await propertyService.featured(limit) });
 });
 export const latest = asyncHandler(async (req: Request, res: Response) => {
-  const limit = Math.min(parseInt(String(req.query.limit ?? '8'), 10) || 8, 24);
+  const { limit } = listLimitQuery.parse(req.query);
   return success(res, { message: 'Latest properties fetched', data: await propertyService.latest(limit) });
 });
 export const similar = asyncHandler(async (req: Request, res: Response) => {
@@ -65,28 +66,16 @@ export const archive = asyncHandler(async (req: Request, res: Response) => {
 // admin images (multipart)
 export const uploadImages = asyncHandler(async (req: Request, res: Response) => {
   const files = (req.files as Express.Multer.File[]) ?? [];
-  if (!files.length) {
-    return success(res, { statusCode: 400, message: 'No images uploaded', data: [] });
-  }
-  const altText = (req.body?.altText as string | undefined) ?? undefined;
-  const uploaded: Array<{ url: string; publicId?: string; altText?: string }> = [];
-  if (isCloudinaryConfigured()) {
-    try {
-      for (const f of files) {
-        const r = await uploadBufferToCloudinary(f.buffer, { folder: 'real-estate/properties' });
-        uploaded.push({ url: r.url, publicId: r.publicId, altText });
-      }
-    } catch (err: any) {
-      throw new AppError(502, `Image upload failed: ${err?.message ?? 'storage provider error'}. Check CLOUDINARY_* env vars.`);
-    }
-  } else {
-    // Fallback for local/dev without Cloudinary: store as data URLs is wasteful; instead reject with clear message
-    // To keep dev unblocked without creds, we persist a placeholder path and note it.
-    for (const f of files) {
-      uploaded.push({ url: `memory://${f.originalname}`, altText });
-    }
-  }
-  const images = await propertyService.addImages(req.params.propertyId, uploaded, req.admin?.id);
+  if (!files.length) throw AppError.badRequest('Choose at least one image to upload');
+  // Fail before storing anything if the listing does not exist.
+  await propertyService.getAdminById(req.params.propertyId);
+  const altText = typeof req.body?.altText === 'string' ? req.body.altText.slice(0, 300) : undefined;
+  const stored = await storeImages(files, 'real-estate/properties');
+  const images = await propertyService.addImages(
+    req.params.propertyId,
+    stored.map((s) => ({ ...s, altText })),
+    req.admin?.id
+  );
   return success(res, { statusCode: 201, message: 'Images uploaded', data: images });
 });
 
@@ -98,8 +87,7 @@ export const updateImage = asyncHandler(async (req: Request, res: Response) => {
 });
 
 export const deleteImage = asyncHandler(async (req: Request, res: Response) => {
-  const img = await propertyService.deleteImage(req.params.propertyId, req.params.imageId);
-  if (img.publicId) await deleteFromCloudinary(img.publicId);
+  await propertyService.deleteImage(req.params.propertyId, req.params.imageId);
   return success(res, { message: 'Image deleted', data: null });
 });
 

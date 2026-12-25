@@ -1,43 +1,21 @@
 import { z } from 'zod';
 
-export const createDivisionSchema = z.object({ name: z.string().min(2).max(100) });
-export const updateDivisionSchema = z.object({ name: z.string().min(2).max(100).optional(), isActive: z.boolean().optional() });
+const name = z.string().trim().min(2).max(100);
+const parentId = z.string().min(1);
 
-export const createDistrictSchema = z.object({
-  name: z.string().min(2).max(100),
-  divisionId: z.string().min(1),
-  isActive: z.boolean().default(true),
-});
-export const updateDistrictSchema = z.object({
-  name: z.string().min(2).max(100).optional(),
-  divisionId: z.string().min(1).optional(),
-  isActive: z.boolean().optional(),
-});
+export const createDivisionSchema = z.object({ name });
+export const updateDivisionSchema = z.object({ name, isActive: z.boolean() }).partial();
 
-export const createUpazilaSchema = z.object({
-  name: z.string().min(2).max(100),
-  districtId: z.string().min(1),
-  isActive: z.boolean().default(true),
-});
-export const updateUpazilaSchema = z.object({
-  name: z.string().min(2).max(100).optional(),
-  districtId: z.string().min(1).optional(),
-  isActive: z.boolean().optional(),
-});
+export const createDistrictSchema = z.object({ name, divisionId: parentId, isActive: z.boolean().default(true) });
+export const updateDistrictSchema = z.object({ name, divisionId: parentId, isActive: z.boolean() }).partial();
 
-export const createAreaSchema = z.object({
-  name: z.string().min(2).max(100),
-  upazilaId: z.string().min(1),
-  isActive: z.boolean().default(true),
-});
-export const updateAreaSchema = z.object({
-  name: z.string().min(2).max(100).optional(),
-  upazilaId: z.string().min(1).optional(),
-  isActive: z.boolean().optional(),
-});
+export const createUpazilaSchema = z.object({ name, districtId: parentId, isActive: z.boolean().default(true) });
+export const updateUpazilaSchema = z.object({ name, districtId: parentId, isActive: z.boolean() }).partial();
 
-export const idParam = z.object({ id: z.string().min(1) });
-export const divisionIdParam = z.object({ divisionId: z.string().min(1) });
-export const districtIdParam = z.object({ districtId: z.string().min(1) });
-export const upazilaIdParam = z.object({ upazilaId: z.string().min(1) });
+export const createAreaSchema = z.object({ name, upazilaId: parentId, isActive: z.boolean().default(true) });
+export const updateAreaSchema = z.object({ name, upazilaId: parentId, isActive: z.boolean() }).partial();
+
+export const divisionIdParam = z.object({ divisionId: parentId });
+export const districtIdParam = z.object({ districtId: parentId });
+export const upazilaIdParam = z.object({ upazilaId: parentId });
 export const slugParam = z.object({ slug: z.string().min(1) });

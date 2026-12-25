@@ -2,7 +2,8 @@ import { Router } from 'express';
 import { validate } from '../../middlewares/validate.middleware';
 import { leadLimiter } from '../../middlewares/rateLimit.middleware';
 import * as c from './lead.controller';
-import { createLeadSchema, whatsappClickSchema, leadStatusSchema, leadQuerySchema, idParam } from './lead.validation';
+import { createLeadSchema, whatsappClickSchema, leadStatusSchema, leadQuerySchema } from './lead.validation';
+import { idParam } from '../../utils/validation';
 
 const publicRouter = Router();
 publicRouter.post('/', leadLimiter, validate({ body: createLeadSchema }), c.create);

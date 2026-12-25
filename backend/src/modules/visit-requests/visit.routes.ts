@@ -2,7 +2,8 @@ import { Router } from 'express';
 import { validate } from '../../middlewares/validate.middleware';
 import { leadLimiter } from '../../middlewares/rateLimit.middleware';
 import * as c from './visit.controller';
-import { createVisitSchema, visitStatusSchema, visitQuerySchema, idParam } from './visit.validation';
+import { createVisitSchema, visitStatusSchema, visitQuerySchema } from './visit.validation';
+import { idParam } from '../../utils/validation';
 
 const publicRouter = Router();
 publicRouter.post('/', leadLimiter, validate({ body: createVisitSchema }), c.create);

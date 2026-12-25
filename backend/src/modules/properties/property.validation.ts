@@ -1,86 +1,117 @@
 import { z } from 'zod';
+import { optionalId, optionalNumber, optionalText, optionalUrl, paginationQuery } from '../../utils/validation';
 
-const baseProperty = z.object({
-  title: z.string().min(3).max(300),
-  shortDescription: z.string().max(500).optional(),
-  description: z.string().max(20000).optional(),
-  categoryId: z.string().min(1),
-  propertyTypeId: z.string().min(1),
-  purpose: z.enum(['SALE', 'RENT', 'LEASE']),
-  status: z.enum(['DRAFT', 'PUBLISHED', 'SOLD', 'RENTED', 'ARCHIVED']).default('DRAFT'),
-  price: z.coerce.number().nonnegative().optional(),
-  priceType: z.enum(['FIXED', 'NEGOTIABLE', 'PER_MONTH', 'PER_SQFT', 'CALL_FOR_PRICE']).default('FIXED'),
-  areaSqft: z.coerce.number().positive().optional(),
-  bedrooms: z.coerce.number().int().min(0).max(100).optional(),
-  bathrooms: z.coerce.number().int().min(0).max(100).optional(),
-  balconies: z.coerce.number().int().min(0).max(50).optional(),
-  floorNumber: z.coerce.number().int().min(0).max(200).optional(),
-  totalFloors: z.coerce.number().int().min(0).max(200).optional(),
-  parkingSpaces: z.coerce.number().int().min(0).max(100).optional(),
-  facing: z.string().max(50).optional(),
-  yearBuilt: z.coerce.number().int().min(1800).max(2100).optional(),
-  address: z.string().max(1000).optional(),
-  latitude: z.coerce.number().min(-90).max(90).optional(),
-  longitude: z.coerce.number().min(-180).max(180).optional(),
-  areaId: z.string().min(1).optional(),
-  isFeatured: z.boolean().default(false),
-  isVerified: z.boolean().default(false),
-  videoUrl: z.string().url().optional().or(z.literal('')),
-  seoTitle: z.string().max(200).optional(),
-  seoDescription: z.string().max(500).optional(),
-  seoImage: z.string().url().optional().or(z.literal('')),
-  amenityIds: z.array(z.string().min(1)).default([]),
-});
+const purpose = z.enum(['SALE', 'RENT', 'LEASE']);
+const status = z.enum(['DRAFT', 'PUBLISHED', 'SOLD', 'RENTED', 'ARCHIVED']);
+const priceType = z.enum(['FIXED', 'NEGOTIABLE', 'PER_MONTH', 'PER_SQFT', 'CALL_FOR_PRICE']);
+const sort = z.enum(['newest', 'oldest', 'price_asc', 'price_desc', 'area_asc', 'area_desc', 'popular']);
+const count = (max: number) => optionalNumber(z.number().int().min(0).max(max));
 
-export const createPropertySchema = baseProperty;
-export const updatePropertySchema = baseProperty.partial().omit({ amenityIds: true }).extend({
-  amenityIds: z.array(z.string().min(1)).optional(),
-});
+const fields = {
+  title: z.string().trim().min(3).max(300),
+  shortDescription: optionalText(500),
+  description: optionalText(20000),
+  categoryId: z.string().min(1, 'Category is required'),
+  propertyTypeId: z.string().min(1, 'Property type is required'),
+  purpose,
+  price: optionalNumber(z.number().nonnegative().max(9_999_999_999_999)),
+  areaSqft: optionalNumber(z.number().positive().max(9_999_999_999)),
+  bedrooms: count(100),
+  bathrooms: count(100),
+  balconies: count(50),
+  floorNumber: count(200),
+  totalFloors: count(200),
+  parkingSpaces: count(100),
+  facing: optionalText(50),
+  yearBuilt: optionalNumber(z.number().int().min(1800).max(2100)),
+  address: optionalText(1000),
+  latitude: optionalNumber(z.number().min(-90).max(90)),
+  longitude: optionalNumber(z.number().min(-180).max(180)),
+  areaId: optionalId(),
+  videoUrl: optionalUrl(),
+  seoTitle: optionalText(200),
+  seoDescription: optionalText(500),
+  seoImage: optionalUrl(),
+};
 
-export const propertyIdParam = z.object({ id: z.string().min(1) });
+const floorsMakeSense = (v: { floorNumber?: number | null; totalFloors?: number | null }) =>
+  v.floorNumber == null || v.totalFloors == null || v.floorNumber <= v.totalFloors;
+const floorsIssue = { message: 'Floor cannot be above the total number of floors', path: ['floorNumber'] };
+
+export const createPropertySchema = z
+  .object({
+    ...fields,
+    status: status.default('DRAFT'),
+    priceType: priceType.default('FIXED'),
+    isFeatured: z.boolean().default(false),
+    isVerified: z.boolean().default(false),
+    amenityIds: z.array(z.string().min(1)).default([]),
+  })
+  .refine(floorsMakeSense, floorsIssue);
+export type CreatePropertyInput = z.infer<typeof createPropertySchema>;
+
+// No defaults here: a PATCH must only touch the fields it was sent.
+export const updatePropertySchema = z
+  .object({
+    ...fields,
+    status,
+    priceType,
+    isFeatured: z.boolean(),
+    isVerified: z.boolean(),
+    amenityIds: z.array(z.string().min(1)),
+  })
+  .partial()
+  .refine(floorsMakeSense, floorsIssue);
+export type UpdatePropertyInput = z.infer<typeof updatePropertySchema>;
+
+export const propertyIdParam = z.object({ propertyId: z.string().min(1) });
 export const propertySlugParam = z.object({ slug: z.string().min(1) });
+export const propertyImageParam = z.object({ propertyId: z.string().min(1), imageId: z.string().min(1) });
 
-export const publicPropertyQuerySchema = z.object({
-  search: z.string().optional(),
+const amount = z.coerce.number().nonnegative().optional();
+const minimum = z.coerce.number().int().min(0).optional();
+
+export const publicPropertyQuerySchema = paginationQuery.extend({
+  search: z.string().trim().max(200).optional(),
   category: z.string().optional(),
   propertyType: z.string().optional(),
-  purpose: z.enum(['SALE', 'RENT', 'LEASE']).optional(),
+  purpose: purpose.optional(),
   status: z.enum(['PUBLISHED', 'SOLD', 'RENTED']).optional(),
   division: z.string().optional(),
   district: z.string().optional(),
   upazila: z.string().optional(),
   area: z.string().optional(),
-  minPrice: z.coerce.number().nonnegative().optional(),
-  maxPrice: z.coerce.number().nonnegative().optional(),
-  minArea: z.coerce.number().nonnegative().optional(),
-  maxArea: z.coerce.number().nonnegative().optional(),
-  bedrooms: z.coerce.number().int().min(0).optional(),
-  bathrooms: z.coerce.number().int().min(0).optional(),
+  minPrice: amount,
+  maxPrice: amount,
+  minArea: amount,
+  maxArea: amount,
+  bedrooms: minimum,
+  bathrooms: minimum,
   featured: z.enum(['true', 'false']).optional(),
-  sort: z.enum(['newest', 'oldest', 'price_asc', 'price_desc', 'area_asc', 'area_desc', 'popular']).default('newest'),
-  page: z.coerce.number().int().min(1).default(1),
-  limit: z.coerce.number().int().min(1).max(100).default(12),
+  sort: sort.default('newest'),
 });
+export type PublicPropertyQuery = z.infer<typeof publicPropertyQuerySchema>;
 
-export const adminPropertyQuerySchema = z.object({
-  search: z.string().optional(),
+export const listLimitQuery = z.object({ limit: z.coerce.number().int().min(1).max(24).catch(8) });
+
+export const adminPropertyQuerySchema = paginationQuery.extend({
+  search: z.string().trim().max(200).optional(),
   categoryId: z.string().optional(),
-  status: z.enum(['DRAFT', 'PUBLISHED', 'SOLD', 'RENTED', 'ARCHIVED']).optional(),
-  purpose: z.enum(['SALE', 'RENT', 'LEASE']).optional(),
+  status: status.optional(),
+  purpose: purpose.optional(),
   isFeatured: z.enum(['true', 'false']).optional(),
-  sort: z.enum(['newest', 'oldest', 'price_asc', 'price_desc', 'area_asc', 'area_desc', 'popular']).default('newest'),
-  page: z.coerce.number().int().min(1).default(1),
-  limit: z.coerce.number().int().min(1).max(100).default(12),
+  sort: sort.default('newest'),
 });
+export type AdminPropertyQuery = z.infer<typeof adminPropertyQuerySchema>;
 
-export const statusSchema = z.object({ status: z.enum(['DRAFT', 'PUBLISHED', 'SOLD', 'RENTED', 'ARCHIVED']) });
+export const statusSchema = z.object({ status });
 
 export const reorderImagesSchema = z.object({
-  orders: z.array(z.object({ id: z.string().min(1), sortOrder: z.number().int().min(0) })).min(1),
+  orders: z.array(z.object({ id: z.string().min(1), sortOrder: z.number().int().min(0) })).min(1).max(200),
 });
 
 export const updateImageSchema = z.object({
-  altText: z.string().max(300).optional(),
-  isPrimary: z.boolean().optional(),
+  altText: optionalText(300),
+  isPrimary: z.literal(true, 'Set another image as the cover instead').optional(),
   sortOrder: z.number().int().min(0).optional(),
 });

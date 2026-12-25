@@ -1,9 +1,7 @@
 import { z } from 'zod';
+import { optionalText } from '../../utils/validation';
 
-export const createPropertyTypeSchema = z.object({
-  name: z.string().min(2).max(100),
-  description: z.string().max(2000).optional(),
-  isActive: z.boolean().default(true),
-});
-export const updatePropertyTypeSchema = createPropertyTypeSchema.partial();
-export const idParam = z.object({ id: z.string().min(1) });
+const fields = { name: z.string().trim().min(2).max(100), description: optionalText(2000) };
+
+export const createPropertyTypeSchema = z.object({ ...fields, isActive: z.boolean().default(true) });
+export const updatePropertyTypeSchema = z.object({ ...fields, isActive: z.boolean() }).partial();

@@ -1,147 +1,193 @@
 import { prisma } from '../../config/database';
+import { PUBLIC_PROPERTY_STATUSES } from '../../config/constants';
 import { AppError } from '../../utils/AppError';
-import { toSlug } from '../../utils/slug';
+import { uniqueSlug } from '../../utils/slug';
 import { logActivity } from '../../utils/activity';
 
-async function uniqueChildSlug(base: string, check: (s: string) => Promise<boolean>) {
-  let slug = toSlug(base) || 'item';
-  let candidate = slug;
-  let i = 2;
-  while (await check(candidate)) {
-    candidate = `${slug}-${i}`;
-    i += 1;
+type Update<K extends string> = { name?: string; isActive?: boolean } & { [P in K]?: string };
+
+function log(action: 'CREATE' | 'UPDATE' | 'DELETE', entity: string, row: { id: string; name: string }, adminId?: string) {
+  const verb = { CREATE: 'created', UPDATE: 'updated', DELETE: 'deleted' }[action];
+  return logActivity({ adminId, action, entity, entityId: row.id, description: `${entity} ${verb}: ${row.name}` });
+}
+
+/** Number of publicly visible listings per district id. */
+async function countByDistrict(): Promise<Map<string, number>> {
+  const perArea = await prisma.property.groupBy({
+    by: ['areaId'],
+    where: { status: { in: [...PUBLIC_PROPERTY_STATUSES] }, areaId: { not: null } },
+    _count: { _all: true },
+  });
+  const areas = await prisma.area.findMany({
+    where: { id: { in: perArea.map((p) => p.areaId as string) } },
+    select: { id: true, upazila: { select: { districtId: true } } },
+  });
+  const districtOf = new Map(areas.map((a) => [a.id, a.upazila.districtId]));
+  const counts = new Map<string, number>();
+  for (const p of perArea) {
+    const district = districtOf.get(p.areaId as string);
+    if (district) counts.set(district, (counts.get(district) ?? 0) + p._count._all);
   }
-  return candidate;
+  return counts;
 }
 
 export const locationService = {
   // ---- public ----
   divisions: () => prisma.division.findMany({ where: { isActive: true }, orderBy: { name: 'asc' } }),
-  districtsByDivision: async (divisionId: string) => {
-    const div = await prisma.division.findUnique({ where: { id: divisionId } });
-    if (!div) throw AppError.notFound('Division not found');
+  async districtsByDivision(divisionId: string) {
+    if (!(await prisma.division.count({ where: { id: divisionId } }))) throw AppError.notFound('Division not found');
     return prisma.district.findMany({ where: { divisionId, isActive: true }, orderBy: { name: 'asc' } });
   },
-  upazilasByDistrict: async (districtId: string) => {
-    const d = await prisma.district.findUnique({ where: { id: districtId } });
-    if (!d) throw AppError.notFound('District not found');
+  async upazilasByDistrict(districtId: string) {
+    if (!(await prisma.district.count({ where: { id: districtId } }))) throw AppError.notFound('District not found');
     return prisma.upazila.findMany({ where: { districtId, isActive: true }, orderBy: { name: 'asc' } });
   },
-  areasByUpazila: async (upazilaId: string) => {
-    const u = await prisma.upazila.findUnique({ where: { id: upazilaId } });
-    if (!u) throw AppError.notFound('Upazila not found');
+  async areasByUpazila(upazilaId: string) {
+    if (!(await prisma.upazila.count({ where: { id: upazilaId } }))) throw AppError.notFound('Upazila not found');
     return prisma.area.findMany({ where: { upazilaId, isActive: true }, orderBy: { name: 'asc' } });
   },
-  districtBySlug: async (slug: string) => {
-    const d = await prisma.district.findFirst({ where: { slug }, include: { division: true, upazilas: { include: { areas: true } } } });
+  async districtBySlug(slug: string) {
+    const visible = { where: { isActive: true }, orderBy: { name: 'asc' } } as const;
+    const d = await prisma.district.findFirst({
+      where: { slug, isActive: true },
+      include: { division: true, upazilas: { ...visible, include: { areas: visible } } },
+    });
     if (!d) throw AppError.notFound('District not found');
     return d;
   },
-  fullTree: () =>
-    prisma.division.findMany({
-      where: { isActive: true },
-      orderBy: { name: 'asc' },
-      include: { districts: { where: { isActive: true }, orderBy: { name: 'asc' } } },
-    }),
+  async fullTree() {
+    const [divisions, counts] = await Promise.all([
+      prisma.division.findMany({
+        where: { isActive: true },
+        orderBy: { name: 'asc' },
+        include: { districts: { where: { isActive: true }, orderBy: { name: 'asc' } } },
+      }),
+      countByDistrict(),
+    ]);
+    return divisions.map((d) => ({
+      ...d,
+      districts: d.districts.map((x) => ({ ...x, propertyCount: counts.get(x.id) ?? 0 })),
+    }));
+  },
 
   // ---- admin divisions ----
   async createDivision(name: string, adminId?: string) {
-    const slug = await uniqueChildSlug(name, async (s) => !!(await prisma.division.findUnique({ where: { slug: s } })));
+    const slug = await uniqueSlug(name, async (s) => !!(await prisma.division.findUnique({ where: { slug: s } })));
     const row = await prisma.division.create({ data: { name, slug } });
-    await logActivity({ adminId, action: 'CREATE', entity: 'Division', entityId: row.id, description: `Division created: ${name}` });
+    await log('CREATE', 'Division', row, adminId);
     return row;
   },
-  async updateDivision(id: string, input: { name?: string; isActive?: boolean }, adminId?: string) {
+  async updateDivision(id: string, input: Update<never>, adminId?: string) {
     const existing = await prisma.division.findUnique({ where: { id } });
     if (!existing) throw AppError.notFound('Division not found');
     let slug: string | undefined;
     if (input.name && input.name !== existing.name) {
-      slug = await uniqueChildSlug(input.name, async (s) => !!(await prisma.division.findFirst({ where: { slug: s, NOT: { id } } })));
+      slug = await uniqueSlug(input.name, async (s) => !!(await prisma.division.findFirst({ where: { slug: s, NOT: { id } } })));
     }
-    return prisma.division.update({ where: { id }, data: { ...input, ...(slug ? { slug } : {}) } });
+    const row = await prisma.division.update({ where: { id }, data: { ...input, slug } });
+    await log('UPDATE', 'Division', row, adminId);
+    return row;
   },
-  async deleteDivision(id: string) {
-    const count = await prisma.district.count({ where: { divisionId: id } });
-    if (count > 0) throw AppError.badRequest('Cannot delete division with districts');
-    try {
-      return await prisma.division.delete({ where: { id } });
-    } catch { throw AppError.notFound('Division not found'); }
+  async deleteDivision(id: string, adminId?: string) {
+    if (await prisma.district.count({ where: { divisionId: id } })) {
+      throw AppError.badRequest('This division still has districts. Delete or move them first.');
+    }
+    await log('DELETE', 'Division', await prisma.division.delete({ where: { id } }), adminId);
   },
 
   // ---- admin districts ----
   async createDistrict(input: { name: string; divisionId: string; isActive?: boolean }, adminId?: string) {
-    const div = await prisma.division.findUnique({ where: { id: input.divisionId } });
-    if (!div) throw AppError.badRequest('Invalid divisionId');
-    const slug = await uniqueChildSlug(input.name, async (s) => !!(await prisma.district.findFirst({ where: { divisionId: input.divisionId, slug: s } })));
+    const divisionId = input.divisionId;
+    if (!(await prisma.division.count({ where: { id: divisionId } }))) throw AppError.badRequest('Invalid divisionId');
+    const slug = await uniqueSlug(input.name, async (s) => !!(await prisma.district.findFirst({ where: { divisionId, slug: s } })));
     const row = await prisma.district.create({ data: { ...input, slug } });
-    await logActivity({ adminId, action: 'CREATE', entity: 'District', entityId: row.id, description: `District created: ${row.name}` });
+    await log('CREATE', 'District', row, adminId);
     return row;
   },
-  async updateDistrict(id: string, input: { name?: string; divisionId?: string; isActive?: boolean }) {
+  async updateDistrict(id: string, input: Update<'divisionId'>, adminId?: string) {
     const existing = await prisma.district.findUnique({ where: { id } });
     if (!existing) throw AppError.notFound('District not found');
+    const name = input.name ?? existing.name;
     const divisionId = input.divisionId ?? existing.divisionId;
-    let slug: string | undefined;
-    if (input.name && (input.name !== existing.name || divisionId !== existing.divisionId)) {
-      slug = await uniqueChildSlug(input.name, async (s) => !!(await prisma.district.findFirst({ where: { divisionId, slug: s, NOT: { id } } })));
+    if (divisionId !== existing.divisionId && !(await prisma.division.count({ where: { id: divisionId } }))) {
+      throw AppError.badRequest('Invalid divisionId');
     }
-    return prisma.district.update({ where: { id }, data: { ...input, ...(slug ? { slug } : {}) } });
+    let slug: string | undefined;
+    if (name !== existing.name || divisionId !== existing.divisionId) {
+      slug = await uniqueSlug(name, async (s) => !!(await prisma.district.findFirst({ where: { divisionId, slug: s, NOT: { id } } })));
+    }
+    const row = await prisma.district.update({ where: { id }, data: { ...input, slug } });
+    await log('UPDATE', 'District', row, adminId);
+    return row;
   },
-  async deleteDistrict(id: string) {
-    const count = await prisma.upazila.count({ where: { districtId: id } });
-    if (count > 0) throw AppError.badRequest('Cannot delete district with upazilas');
-    try {
-      return await prisma.district.delete({ where: { id } });
-    } catch { throw AppError.notFound('District not found'); }
+  async deleteDistrict(id: string, adminId?: string) {
+    if (await prisma.upazila.count({ where: { districtId: id } })) {
+      throw AppError.badRequest('This district still has upazilas. Delete or move them first.');
+    }
+    await log('DELETE', 'District', await prisma.district.delete({ where: { id } }), adminId);
   },
 
   // ---- admin upazilas ----
-  async createUpazila(input: { name: string; districtId: string; isActive?: boolean }) {
-    const d = await prisma.district.findUnique({ where: { id: input.districtId } });
-    if (!d) throw AppError.badRequest('Invalid districtId');
-    const slug = await uniqueChildSlug(input.name, async (s) => !!(await prisma.upazila.findFirst({ where: { districtId: input.districtId, slug: s } })));
-    return prisma.upazila.create({ data: { ...input, slug } });
+  async createUpazila(input: { name: string; districtId: string; isActive?: boolean }, adminId?: string) {
+    const districtId = input.districtId;
+    if (!(await prisma.district.count({ where: { id: districtId } }))) throw AppError.badRequest('Invalid districtId');
+    const slug = await uniqueSlug(input.name, async (s) => !!(await prisma.upazila.findFirst({ where: { districtId, slug: s } })));
+    const row = await prisma.upazila.create({ data: { ...input, slug } });
+    await log('CREATE', 'Upazila', row, adminId);
+    return row;
   },
-  async updateUpazila(id: string, input: { name?: string; districtId?: string; isActive?: boolean }) {
+  async updateUpazila(id: string, input: Update<'districtId'>, adminId?: string) {
     const existing = await prisma.upazila.findUnique({ where: { id } });
     if (!existing) throw AppError.notFound('Upazila not found');
+    const name = input.name ?? existing.name;
     const districtId = input.districtId ?? existing.districtId;
-    let slug: string | undefined;
-    if (input.name && (input.name !== existing.name || districtId !== existing.districtId)) {
-      slug = await uniqueChildSlug(input.name, async (s) => !!(await prisma.upazila.findFirst({ where: { districtId, slug: s, NOT: { id } } })));
+    if (districtId !== existing.districtId && !(await prisma.district.count({ where: { id: districtId } }))) {
+      throw AppError.badRequest('Invalid districtId');
     }
-    return prisma.upazila.update({ where: { id }, data: { ...input, ...(slug ? { slug } : {}) } });
+    let slug: string | undefined;
+    if (name !== existing.name || districtId !== existing.districtId) {
+      slug = await uniqueSlug(name, async (s) => !!(await prisma.upazila.findFirst({ where: { districtId, slug: s, NOT: { id } } })));
+    }
+    const row = await prisma.upazila.update({ where: { id }, data: { ...input, slug } });
+    await log('UPDATE', 'Upazila', row, adminId);
+    return row;
   },
-  async deleteUpazila(id: string) {
-    const count = await prisma.area.count({ where: { upazilaId: id } });
-    if (count > 0) throw AppError.badRequest('Cannot delete upazila with areas');
-    try {
-      return await prisma.upazila.delete({ where: { id } });
-    } catch { throw AppError.notFound('Upazila not found'); }
+  async deleteUpazila(id: string, adminId?: string) {
+    if (await prisma.area.count({ where: { upazilaId: id } })) {
+      throw AppError.badRequest('This upazila still has areas. Delete or move them first.');
+    }
+    await log('DELETE', 'Upazila', await prisma.upazila.delete({ where: { id } }), adminId);
   },
 
   // ---- admin areas ----
-  async createArea(input: { name: string; upazilaId: string; isActive?: boolean }) {
-    const u = await prisma.upazila.findUnique({ where: { id: input.upazilaId } });
-    if (!u) throw AppError.badRequest('Invalid upazilaId');
-    const slug = await uniqueChildSlug(input.name, async (s) => !!(await prisma.area.findFirst({ where: { upazilaId: input.upazilaId, slug: s } })));
-    return prisma.area.create({ data: { ...input, slug } });
+  async createArea(input: { name: string; upazilaId: string; isActive?: boolean }, adminId?: string) {
+    const upazilaId = input.upazilaId;
+    if (!(await prisma.upazila.count({ where: { id: upazilaId } }))) throw AppError.badRequest('Invalid upazilaId');
+    const slug = await uniqueSlug(input.name, async (s) => !!(await prisma.area.findFirst({ where: { upazilaId, slug: s } })));
+    const row = await prisma.area.create({ data: { ...input, slug } });
+    await log('CREATE', 'Area', row, adminId);
+    return row;
   },
-  async updateArea(id: string, input: { name?: string; upazilaId?: string; isActive?: boolean }) {
+  async updateArea(id: string, input: Update<'upazilaId'>, adminId?: string) {
     const existing = await prisma.area.findUnique({ where: { id } });
     if (!existing) throw AppError.notFound('Area not found');
+    const name = input.name ?? existing.name;
     const upazilaId = input.upazilaId ?? existing.upazilaId;
-    let slug: string | undefined;
-    if (input.name && (input.name !== existing.name || upazilaId !== existing.upazilaId)) {
-      slug = await uniqueChildSlug(input.name, async (s) => !!(await prisma.area.findFirst({ where: { upazilaId, slug: s, NOT: { id } } })));
+    if (upazilaId !== existing.upazilaId && !(await prisma.upazila.count({ where: { id: upazilaId } }))) {
+      throw AppError.badRequest('Invalid upazilaId');
     }
-    return prisma.area.update({ where: { id }, data: { ...input, ...(slug ? { slug } : {}) } });
+    let slug: string | undefined;
+    if (name !== existing.name || upazilaId !== existing.upazilaId) {
+      slug = await uniqueSlug(name, async (s) => !!(await prisma.area.findFirst({ where: { upazilaId, slug: s, NOT: { id } } })));
+    }
+    const row = await prisma.area.update({ where: { id }, data: { ...input, slug } });
+    await log('UPDATE', 'Area', row, adminId);
+    return row;
   },
-  async deleteArea(id: string) {
-    const count = await prisma.property.count({ where: { areaId: id } });
-    if (count > 0) throw AppError.badRequest('Cannot delete area with properties');
-    try {
-      return await prisma.area.delete({ where: { id } });
-    } catch { throw AppError.notFound('Area not found'); }
+  async deleteArea(id: string, adminId?: string) {
+    if (await prisma.property.count({ where: { areaId: id } })) {
+      throw AppError.badRequest('This area still has listings. Delete or move them first.');
+    }
+    await log('DELETE', 'Area', await prisma.area.delete({ where: { id } }), adminId);
   },
 };

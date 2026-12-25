@@ -16,7 +16,7 @@ function sanitize(admin: Record<string, any>) {
 
 export const adminService = {
   async list(query: { page?: number; limit?: number }) {
-    const { page, limit, skip } = getPagination(query as any);
+    const { page, limit, skip } = getPagination(query);
     const [total, rows] = await Promise.all([
       prisma.admin.count(),
       prisma.admin.findMany({ skip, take: limit, orderBy: { createdAt: 'desc' } }),
@@ -32,7 +32,7 @@ export const adminService = {
         name: input.name,
         email: input.email,
         passwordHash: await hashPassword(input.password),
-        role: input.role as any,
+        role: input.role,
       },
     });
     await logActivity({
@@ -43,29 +43,22 @@ export const adminService = {
   },
 
   async update(id: string, input: UpdateInput, actorId?: string) {
-    const data: Record<string, any> = {};
-    if (input.name !== undefined) data.name = input.name;
-    if (input.role !== undefined) data.role = input.role;
-    if (input.isActive !== undefined) data.isActive = input.isActive;
-    if (input.password) data.passwordHash = await hashPassword(input.password);
-    try {
-      const admin = await prisma.admin.update({ where: { id }, data });
-      await logActivity({ adminId: actorId, action: 'UPDATE', entity: 'Admin', entityId: id, description: `Admin updated: ${admin.email}` });
-      return sanitize(admin);
-    } catch {
-      throw AppError.notFound('Admin not found');
+    if (id === actorId && (input.isActive === false || (input.role && input.role !== 'SUPER_ADMIN'))) {
+      throw AppError.badRequest('You cannot deactivate or demote your own account');
     }
+    const { password, ...rest } = input;
+    const admin = await prisma.admin.update({
+      where: { id },
+      data: { ...rest, ...(password ? { passwordHash: await hashPassword(password) } : {}) },
+    });
+    await logActivity({ adminId: actorId, action: 'UPDATE', entity: 'Admin', entityId: id, description: `Admin updated: ${admin.email}` });
+    return sanitize(admin);
   },
 
   async remove(id: string, actorId?: string) {
     if (id === actorId) throw AppError.badRequest('You cannot delete your own account');
-    try {
-      const admin = await prisma.admin.delete({ where: { id } });
-      await logActivity({ adminId: actorId, action: 'DELETE', entity: 'Admin', entityId: id, description: `Admin deleted: ${admin.email}` });
-      return sanitize(admin);
-    } catch {
-      throw AppError.notFound('Admin not found');
-    }
+    const admin = await prisma.admin.delete({ where: { id } });
+    await logActivity({ adminId: actorId, action: 'DELETE', entity: 'Admin', entityId: id, description: `Admin deleted: ${admin.email}` });
   },
 
   async dashboard() {

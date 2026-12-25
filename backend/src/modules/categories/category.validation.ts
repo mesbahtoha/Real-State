@@ -1,18 +1,21 @@
 import { z } from 'zod';
+import { optionalText, optionalUrl, paginationQuery } from '../../utils/validation';
+
+// Defaults live only on the create schema: with Zod 4 a partial() schema would still apply them,
+// and a PATCH of one field would silently reset the others.
+const fields = {
+  name: z.string().trim().min(2).max(100),
+  description: optionalText(2000),
+  imageUrl: optionalUrl(),
+};
 
 export const createCategorySchema = z.object({
-  name: z.string().min(2).max(100),
-  description: z.string().max(2000).optional(),
-  imageUrl: z.string().url().optional().or(z.literal('')),
+  ...fields,
   isActive: z.boolean().default(true),
   sortOrder: z.coerce.number().int().default(0),
 });
-
-export const updateCategorySchema = createCategorySchema.partial();
-export const categoryIdParam = z.object({ id: z.string().min(1) });
+export const updateCategorySchema = z
+  .object({ ...fields, isActive: z.boolean(), sortOrder: z.coerce.number().int() })
+  .partial();
 export const categorySlugParam = z.object({ slug: z.string().min(1) });
-export const categoryQuerySchema = z.object({
-  page: z.coerce.number().int().min(1).default(1),
-  limit: z.coerce.number().int().min(1).max(100).default(12),
-  isActive: z.enum(['true', 'false']).optional(),
-});
+export const categoryQuerySchema = paginationQuery.extend({ isActive: z.enum(['true', 'false']).optional() });

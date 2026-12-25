@@ -1,3 +1,4 @@
+/// <reference path="./types/express.d.ts" />
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
@@ -13,35 +14,30 @@ import { prisma } from './config/database';
 export function createApp() {
   const app = express();
 
-  app.set('trust proxy', 1);
+  app.set('trust proxy', env.trustProxy);
   app.use(helmet());
-  app.use(
-    cors({
-      origin: env.frontendOrigins,
-      credentials: true,
-    })
-  );
+  app.use(cors({ origin: env.frontendOrigins, credentials: true }));
   app.use(express.json({ limit: '1mb' }));
-  app.use(express.urlencoded({ extended: true }));
   app.use(cookieParser());
-  app.use(morgan(env.isProduction ? 'combined' : 'dev'));
-  app.use(generalLimiter);
+  if (!env.isTest) app.use(morgan(env.isProduction ? 'combined' : 'dev'));
 
+  // Registered before the rate limiter so uptime checks are never throttled.
   app.get('/health', async (_req, res) => {
-    let db: 'up' | 'down' = 'up';
+    let database: 'up' | 'down' = 'up';
     try {
       await prisma.$queryRaw`SELECT 1`;
     } catch {
-      db = 'down';
+      database = 'down';
     }
-    res.status(200).json({
-      success: true,
-      message: 'Real Estate API is running',
+    res.status(database === 'up' ? 200 : 503).json({
+      success: database === 'up',
+      message: database === 'up' ? 'Real Estate API is running' : 'Database is unreachable',
       timestamp: new Date().toISOString(),
-      database: db,
+      database,
     });
   });
 
+  app.use(generalLimiter);
   app.use('/api/v1', routes);
 
   app.use(notFound);

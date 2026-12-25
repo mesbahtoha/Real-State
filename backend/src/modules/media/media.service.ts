@@ -1,27 +1,26 @@
+import { MediaType, Prisma } from '@prisma/client';
 import { prisma } from '../../config/database';
-import { AppError } from '../../utils/AppError';
 import { getPagination } from '../../utils/pagination';
+import { logActivity } from '../../utils/activity';
 
 export const mediaService = {
-  async list(query: { page?: number; limit?: number; type?: string }) {
-    const { page, limit, skip } = getPagination(query as any);
-    const where: Record<string, any> = {};
-    if (query.type) where.type = query.type;
+  async list(query: { page?: number; limit?: number; type?: MediaType }) {
+    const { page, limit, skip } = getPagination(query);
+    const where: Prisma.MediaWhereInput = query.type ? { type: query.type } : {};
     const [total, rows] = await Promise.all([
       prisma.media.count({ where }),
       prisma.media.findMany({ where, skip, take: limit, orderBy: { createdAt: 'desc' } }),
     ]);
     return { rows, page, limit, total };
   },
-  async createMany(items: Array<{ name: string; url: string; publicId?: string; type: 'IMAGE' | 'VIDEO' | 'DOCUMENT'; size?: number; mimeType?: string }>) {
-    if (!items.length) return [];
-    await prisma.media.createMany({ data: items });
-    return prisma.media.findMany({ where: { url: { in: items.map((i) => i.url) } }, orderBy: { createdAt: 'desc' }, take: items.length });
+  async createMany(items: Prisma.MediaCreateManyInput[], adminId?: string) {
+    const rows = await prisma.media.createManyAndReturn({ data: items });
+    await logActivity({ adminId, action: 'CREATE', entity: 'Media', description: `${rows.length} image(s) uploaded` });
+    return rows;
   },
-  async remove(id: string) {
-    const row = await prisma.media.findUnique({ where: { id } });
-    if (!row) throw AppError.notFound('Media not found');
-    await prisma.media.delete({ where: { id } });
+  async remove(id: string, adminId?: string) {
+    const row = await prisma.media.delete({ where: { id } });
+    await logActivity({ adminId, action: 'DELETE', entity: 'Media', entityId: id, description: `Media deleted: ${row.name}` });
     return row;
   },
 };

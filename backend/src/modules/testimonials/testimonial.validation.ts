@@ -1,13 +1,19 @@
 import { z } from 'zod';
+import { optionalNumber, optionalText, optionalUrl } from '../../utils/validation';
+
+const fields = {
+  name: z.string().trim().min(2).max(100),
+  designation: optionalText(200),
+  imageUrl: optionalUrl(),
+  review: z.string().trim().min(3).max(5000),
+  rating: optionalNumber(z.number().int().min(1).max(5)),
+};
 
 export const createTestimonialSchema = z.object({
-  name: z.string().min(2).max(100),
-  designation: z.string().max(200).optional(),
-  imageUrl: z.string().url().optional().or(z.literal('')),
-  review: z.string().min(3).max(5000),
-  rating: z.coerce.number().int().min(1).max(5).optional(),
+  ...fields,
   isActive: z.boolean().default(true),
   sortOrder: z.coerce.number().int().default(0),
 });
-export const updateTestimonialSchema = createTestimonialSchema.partial();
-export const idParam = z.object({ id: z.string().min(1) });
+export const updateTestimonialSchema = z
+  .object({ ...fields, isActive: z.boolean(), sortOrder: z.coerce.number().int() })
+  .partial();
