@@ -44,7 +44,7 @@ Create **two** Vercel projects from this repository, the API first. You also nee
 | --- | --- |
 | `DATABASE_URL` | The database's pooled connection address |
 | `JWT_SECRET` | At least 32 random characters: `openssl rand -hex 48` |
-| `FRONTEND_URL` | The site's address, for example `https://example.com`. Separate several with commas |
+| `FRONTEND_URL` | The site's address, for example `https://example.com`. The same address with `www.` is allowed too. Separate several with commas |
 | `BLOB_READ_WRITE_TOKEN` | Set by Vercel when you connect a **public** Blob store to this project (Storage tab) |
 | `TRUST_PROXY` | `1` |
 

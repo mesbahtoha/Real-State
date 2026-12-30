@@ -30,6 +30,17 @@ if (isProduction && jwtSecret.length < 32) {
 // Prisma reads DATABASE_URL itself; this check makes a missing value fail at boot, not on first query.
 requireEnv('DATABASE_URL', 'postgresql://postgres:postgres@localhost:5432/real_estate_db?schema=public');
 
+/** Every address in the list, with and without "www.", since visitors use both. */
+export function siteOrigins(list: string): string[] {
+  const origins = list.split(',').map((s) => s.trim().replace(/\/+$/, '')).filter(Boolean);
+  const twin = (origin: string) => {
+    const [, scheme, www, host] = /^(https?:\/\/)(www\.)?(.+)$/i.exec(origin) ?? [];
+    // Not for localhost or an IP address.
+    return host && (www || /^[a-z0-9-]+\.[a-z][a-z0-9.-]*$/i.test(host)) ? [`${scheme}${www ? '' : 'www.'}${host}`] : [];
+  };
+  return [...new Set(origins.flatMap((o) => [o, ...twin(o)]))];
+}
+
 export const env = {
   nodeEnv,
   isProduction,
@@ -44,10 +55,7 @@ export const env = {
   cacheSeconds: intEnv('CACHE_SECONDS', isServerless || isTest ? 0 : 60),
   /** Where photos are kept when Vercel Blob is not set up. Empty means uploads are off. */
   uploadDir: process.env.UPLOAD_DIR ? path.resolve(process.env.UPLOAD_DIR) : isServerless || isTest ? '' : path.resolve('uploads'),
-  frontendOrigins: (process.env.FRONTEND_URL || 'http://localhost:3000')
-    .split(',')
-    .map((s) => s.trim().replace(/\/+$/, ''))
-    .filter(Boolean),
+  frontendOrigins: siteOrigins(process.env.FRONTEND_URL || 'http://localhost:3000'),
   /** Set by Vercel when a Blob store is connected to the project. Empty means photos go to uploadDir. */
   blobToken: process.env.BLOB_READ_WRITE_TOKEN ?? '',
   whatsappNumber: process.env.WHATSAPP_NUMBER ?? '',

@@ -13,6 +13,7 @@ export const ADMIN_BN: Dictionary = {
   'Checking your session': 'সেশন যাচাই হচ্ছে',
   'This is taking longer than usual. The server may be waking up.': 'স্বাভাবিকের চেয়ে বেশি সময় লাগছে। সার্ভার হয়তো চালু হচ্ছে।',
   'The database is not answering right now. Try again in a moment.': 'ডেটাবেস এই মুহূর্তে সাড়া দিচ্ছে না। একটু পরে আবার চেষ্টা করুন।',
+  'The server is busy. Try again in a moment.': 'সার্ভার এখন ব্যস্ত। একটু পরে আবার চেষ্টা করুন।',
   'View site': 'সাইট দেখুন',
   'Collapse sidebar': 'সাইডবার ছোট করুন',
   'Expand sidebar': 'সাইডবার বড় করুন',

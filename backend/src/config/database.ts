@@ -1,21 +1,31 @@
 import 'dotenv/config';
 import { Prisma, PrismaClient } from '@prisma/client';
 
-/**
- * Every wait has an end, and together they fit in the 30 seconds a request may take on Vercel:
- * a query on a dead connection (8) + a new connection to a sleeping Neon database (12) + the query again (8).
- * Values already in DATABASE_URL win.
- */
+/** Seconds. Every wait has an end; a DATABASE_URL may ask for shorter ones, never for longer. */
 const LIMITS = { connect_timeout: 12, pool_timeout: 12, socket_timeout: 8 };
-/** Vercel freezes idle copies of the API, and connections can die meanwhile. Do not reuse old ones there. */
-const SERVERLESS_LIMITS = { ...LIMITS, max_idle_connection_lifetime: 60 };
+/**
+ * On Vercel the API sits near the database, so waits can be short. The worst case, a query on a dead
+ * connection (4), a new connection (6) and the query again (4), fits in the 15 seconds of deadline.middleware.
+ */
+const SERVERLESS_LIMITS = { connect_timeout: 6, pool_timeout: 6, socket_timeout: 4 };
+/**
+ * Used unless DATABASE_URL says otherwise. Vercel freezes idle copies of the API and connections can die
+ * meanwhile, so old ones are not reused. Prisma's own pool size there (3) is less than the dashboard asks for at once.
+ */
+const SERVERLESS_DEFAULTS = { max_idle_connection_lifetime: 60, connection_limit: 5 };
 
 export function patientUrl(address: string | undefined, serverless = Boolean(process.env.VERCEL)): string | undefined {
   if (!address) return undefined;
-  const extra = Object.entries(serverless ? SERVERLESS_LIMITS : LIMITS)
-    .filter(([key]) => !new RegExp(`[?&]${key}=`).test(address))
-    .map(([key, value]) => `${key}=${value}`);
-  return extra.length ? `${address}${address.includes('?') ? '&' : '?'}${extra.join('&')}` : address;
+  let url = address;
+  const add = (key: string, value: number) => (url += `${url.includes('?') ? '&' : '?'}${key}=${value}`);
+  for (const [key, max] of Object.entries(serverless ? SERVERLESS_LIMITS : LIMITS)) {
+    const chosen = new RegExp(`([?&]${key}=)([^&]*)`).exec(url);
+    if (!chosen) add(key, max);
+    // 0 means "wait forever" to Prisma.
+    else if (!(Number(chosen[2]) > 0 && Number(chosen[2]) <= max)) url = url.replace(chosen[0], `${chosen[1]}${max}`);
+  }
+  if (serverless) for (const [key, value] of Object.entries(SERVERLESS_DEFAULTS)) if (!new RegExp(`[?&]${key}=`).test(url)) add(key, value);
+  return url;
 }
 
 const codeOf = (err: unknown) => (err instanceof Prisma.PrismaClientKnownRequestError ? err.code : undefined);
@@ -59,12 +69,15 @@ export function createClient(address: string | undefined): PrismaClient {
     query: {
       async $allOperations({ operation, args, query }) {
         const used = connection;
+        const start = Date.now();
         try {
           return await query(args);
         } catch (err) {
-          if (!lostConnection(err)) throw err;
-          await renew(used);
-          if (!READS.test(operation)) throw err;
+          const lost = lostConnection(err);
+          if (lost) await renew(used);
+          // A database that refused at once may be waking up. After a full wait there is no time for another.
+          const again = lost || (databaseUnavailable(err) && Date.now() - start < 2000);
+          if (!again || !READS.test(operation)) throw err;
           return query(args);
         }
       },

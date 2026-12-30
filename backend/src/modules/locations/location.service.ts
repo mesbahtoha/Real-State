@@ -28,16 +28,28 @@ export const locationService = {
   // ---- public ----
   divisions: () => prisma.division.findMany({ where: { isActive: true }, orderBy: { name: 'asc' } }),
   async districtsByDivision(divisionId: string) {
-    if (!(await prisma.division.count({ where: { id: divisionId } }))) throw AppError.notFound('Division not found');
-    return prisma.district.findMany({ where: { divisionId, isActive: true }, orderBy: { name: 'asc' } });
+    const [found, rows] = await Promise.all([
+      prisma.division.count({ where: { id: divisionId } }),
+      prisma.district.findMany({ where: { divisionId, isActive: true }, orderBy: { name: 'asc' } }),
+    ]);
+    if (!found) throw AppError.notFound('Division not found');
+    return rows;
   },
   async upazilasByDistrict(districtId: string) {
-    if (!(await prisma.district.count({ where: { id: districtId } }))) throw AppError.notFound('District not found');
-    return prisma.upazila.findMany({ where: { districtId, isActive: true }, orderBy: { name: 'asc' } });
+    const [found, rows] = await Promise.all([
+      prisma.district.count({ where: { id: districtId } }),
+      prisma.upazila.findMany({ where: { districtId, isActive: true }, orderBy: { name: 'asc' } }),
+    ]);
+    if (!found) throw AppError.notFound('District not found');
+    return rows;
   },
   async areasByUpazila(upazilaId: string) {
-    if (!(await prisma.upazila.count({ where: { id: upazilaId } }))) throw AppError.notFound('Upazila not found');
-    return prisma.area.findMany({ where: { upazilaId, isActive: true }, orderBy: { name: 'asc' } });
+    const [found, rows] = await Promise.all([
+      prisma.upazila.count({ where: { id: upazilaId } }),
+      prisma.area.findMany({ where: { upazilaId, isActive: true }, orderBy: { name: 'asc' } }),
+    ]);
+    if (!found) throw AppError.notFound('Upazila not found');
+    return rows;
   },
   async districtBySlug(slug: string) {
     const visible = { where: { isActive: true }, orderBy: { name: 'asc' } } as const;

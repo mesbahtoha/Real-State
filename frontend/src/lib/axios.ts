@@ -7,10 +7,17 @@ const PROXY = '/api/v1';
 /** The API ends every request within 30 seconds. Waiting a little longer means its own answer is what we show. */
 export const api = axios.create({ baseURL: env.apiUrl, timeout: 40_000 });
 
+/**
+ * Everything goes through our own domain, where the session cookie is first-party and the browser needs no
+ * permission from another site. Only what visitors send (messages, visits, views) goes straight to the API,
+ * which limits those by each visitor's own address.
+ */
+export function apiBase(method = 'get', url = ''): string {
+  return method.toLowerCase() === 'get' || /^\/(admin|auth)\//.test(url) ? PROXY : env.apiUrl;
+}
+
 api.interceptors.request.use((config) => {
-  // Anything that needs the session goes through our own domain, where the cookie is first-party.
-  // Public calls go straight to the API so it sees each visitor's own address.
-  if (/^\/(admin|auth)\//.test(config.url ?? '')) config.baseURL = PROXY;
+  config.baseURL = apiBase(config.method, config.url);
   return config;
 });
 

@@ -14,6 +14,11 @@ const MULTER_MESSAGES: Record<string, string> = {
 
 // Express identifies error handlers by their four arguments.
 export function errorHandler(err: any, _req: Request, res: Response, _next: NextFunction) {
+  if (res.headersSent) {
+    // The deadline answered first. What the request was stuck on is still worth knowing.
+    if (err?.code !== 'ERR_HTTP_HEADERS_SENT') console.error(err);
+    return;
+  }
   let statusCode: number = err?.statusCode ?? err?.status ?? 500;
   let message: string = err?.message ?? 'Internal server error';
   let errors: FieldError[] | undefined = err?.errors;

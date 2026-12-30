@@ -272,6 +272,7 @@ const INTERFACE: Dictionary = {
   'Keep this under # characters': '# অক্ষরের মধ্যে লিখুন',
   'Something went wrong. Try again.': 'কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।',
   'The server took too long to answer. Try again.': 'সার্ভার উত্তর দিতে দেরি করছে। আবার চেষ্টা করুন।',
+  'The server is busy. Your change may have been saved, so check before you try again.': 'সার্ভার এখন ব্যস্ত। আপনার তথ্য হয়তো সেভ হয়েছে, তাই আবার চেষ্টা করার আগে দেখে নিন।',
   'Cannot reach the server. Check your connection and try again.': 'সার্ভারে পৌঁছানো যাচ্ছে না। ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।',
   'This property is no longer available': 'এই প্রপার্টিটি আর নেই',
 
