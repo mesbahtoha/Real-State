@@ -7,7 +7,7 @@ A real estate website for Bangladesh: visitors search flats, houses, land and of
 | Folder | What it is | Built with |
 | --- | --- | --- |
 | [`frontend`](frontend) | Public site and admin area | Next.js 16, React 19, Tailwind CSS, Three.js |
-| [`backend`](backend) | REST API | Express, Prisma, PostgreSQL, Cloudinary for photos |
+| [`backend`](backend) | REST API | Express, Prisma, PostgreSQL, Vercel Blob for photos |
 
 ## Run it on your computer
 
@@ -45,7 +45,7 @@ Create **two** Vercel projects from this repository, the API first. You also nee
 | `DATABASE_URL` | The database's pooled connection address |
 | `JWT_SECRET` | At least 32 random characters: `openssl rand -hex 48` |
 | `FRONTEND_URL` | The site's address, for example `https://example.com`. Separate several with commas |
-| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | From the Cloudinary dashboard. The cloud name looks like `dx1ab2c3d` |
+| `BLOB_READ_WRITE_TOKEN` | Set by Vercel when you connect a **public** Blob store to this project (Storage tab) |
 | `TRUST_PROXY` | `1` |
 
 Create the tables and the first admin once, from your computer, with `DATABASE_URL` in `backend/.env` set to the database's **direct** (not pooled) address:
@@ -101,7 +101,7 @@ For shared hosting, keep the database on Neon or similar, and create its tables 
 5. Add the variables from the API table above to the API app (`TRUST_PROXY` is already set). The site app needs none; its addresses are inside the package.
 6. Restart both apps and open `https://api.example.com/health`.
 
-To update, run the workflow again, delete the `api` and `site` folders inside the two app folders, extract the new files and restart. Keep the `uploads` folder: without Cloudinary it holds your photos.
+To update, run the workflow again, delete the `api` and `site` folders inside the two app folders, extract the new files and restart. Keep the `uploads` folder: without Vercel Blob it holds your photos.
 
 ## Checks
 

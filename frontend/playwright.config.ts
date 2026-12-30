@@ -36,7 +36,7 @@ export default defineConfig({
         NODE_ENV: 'production', PORT: '5100', DATABASE_URL: databaseUrl, FRONTEND_URL: SITE, TRUST_PROXY: '0', RATE_LIMIT_MAX: '100000',
         JWT_SECRET: 'only-for-end-to-end-tests-0123456789abcdef',
         // Blank on purpose: tests must never upload to a real account.
-        CLOUDINARY_CLOUD_NAME: '', CLOUDINARY_API_KEY: '', CLOUDINARY_API_SECRET: '',
+        BLOB_READ_WRITE_TOKEN: '',
         UPLOAD_DIR: path.resolve('test-results/uploads'),
       },
     },

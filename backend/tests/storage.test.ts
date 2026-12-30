@@ -32,7 +32,7 @@ afterAll(async () => {
   if (dir.includes('estate-uploads-')) rmSync(dir, { recursive: true, force: true });
 });
 
-describe('photos without Cloudinary', () => {
+describe('photos without Vercel Blob', () => {
   it('are saved, served, shown to visitors and deleted with the photo', async () => {
     const res = await admin.post(`/properties/${propertyId}/images`).attach('images', png, { filename: '../../evil.html', contentType: 'image/png' }).expect(201);
     const [image] = res.body.data;

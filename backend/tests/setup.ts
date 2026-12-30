@@ -6,8 +6,6 @@ Object.assign(process.env, {
   JWT_SECRET: 'test-secret-that-is-longer-than-32-characters',
   FRONTEND_URL: 'http://localhost:3000',
   // Empty on purpose: tests must never reach real image storage.
-  CLOUDINARY_CLOUD_NAME: '',
-  CLOUDINARY_API_KEY: '',
-  CLOUDINARY_API_SECRET: '',
+  BLOB_READ_WRITE_TOKEN: '',
   WHATSAPP_NUMBER: '',
 });

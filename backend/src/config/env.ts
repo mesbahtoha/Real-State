@@ -42,19 +42,13 @@ export const env = {
   rateLimitMax: intEnv('RATE_LIMIT_MAX', 2000),
   /** How long public answers and signed-in admins are remembered in memory. 0 turns it off. */
   cacheSeconds: intEnv('CACHE_SECONDS', isServerless || isTest ? 0 : 60),
-  /** Where photos are kept when Cloudinary is not set up. Empty means uploads are off. */
+  /** Where photos are kept when Vercel Blob is not set up. Empty means uploads are off. */
   uploadDir: process.env.UPLOAD_DIR ? path.resolve(process.env.UPLOAD_DIR) : isServerless || isTest ? '' : path.resolve('uploads'),
   frontendOrigins: (process.env.FRONTEND_URL || 'http://localhost:3000')
     .split(',')
     .map((s) => s.trim().replace(/\/+$/, ''))
     .filter(Boolean),
-  cloudinary: {
-    cloudName: process.env.CLOUDINARY_CLOUD_NAME ?? '',
-    apiKey: process.env.CLOUDINARY_API_KEY ?? '',
-    apiSecret: process.env.CLOUDINARY_API_SECRET ?? '',
-    configured: Boolean(
-      process.env.CLOUDINARY_CLOUD_NAME && process.env.CLOUDINARY_API_KEY && process.env.CLOUDINARY_API_SECRET
-    ),
-  },
+  /** Set by Vercel when a Blob store is connected to the project. Empty means photos go to uploadDir. */
+  blobToken: process.env.BLOB_READ_WRITE_TOKEN ?? '',
   whatsappNumber: process.env.WHATSAPP_NUMBER ?? '',
 };
