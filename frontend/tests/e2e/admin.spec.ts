@@ -201,6 +201,40 @@ test.describe('signed in', () => {
   });
 });
 
+test.describe('when the API is slow or down', () => {
+  test.use({ storageState: SESSION, allowedErrors: [/503/] });
+  const down = { status: 503, json: { success: false, message: 'The database is not answering right now. Try again in a moment.' } };
+
+  test('a slow session check says so, and one failure is retried', async ({ page }) => {
+    let asked = 0;
+    await page.route('**/api/v1/auth/me', async (route) => {
+      if (++asked > 1) return route.continue();
+      await new Promise((done) => setTimeout(done, 6000));
+      return route.fulfill(down);
+    });
+    await page.goto(ROOT);
+    await expect(page.getByText(/taking longer than usual/)).toBeVisible({ timeout: 8000 });
+    await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible({ timeout: 10_000 });
+    expect(asked).toBe(2);
+  });
+
+  test('a lasting failure is explained, without a loop, and can be retried', async ({ page }) => {
+    let asked = 0;
+    let up = false;
+    await page.route('**/api/v1/auth/me', (route) => {
+      asked++;
+      return up ? route.continue() : route.fulfill(down);
+    });
+    await page.goto(ROOT);
+    await expect(page.getByText(/database is not answering/)).toBeVisible();
+    await page.waitForTimeout(3000);
+    expect(asked).toBe(2);
+    up = true;
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible();
+  });
+});
+
 test.describe('photos', () => {
   test.use({ storageState: SESSION });
   const PHOTO = ['public/demo/living-1.webp', 'public/demo/bed-2.webp', 'public/og.jpg'];

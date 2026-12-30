@@ -4,7 +4,8 @@ import { env } from '@/config/env';
 /** Same-origin path that next.config.mjs forwards to the API. */
 const PROXY = '/api/v1';
 
-export const api = axios.create({ baseURL: env.apiUrl, timeout: 20_000 });
+/** The API ends every request within 30 seconds. Waiting a little longer means its own answer is what we show. */
+export const api = axios.create({ baseURL: env.apiUrl, timeout: 40_000 });
 
 api.interceptors.request.use((config) => {
   // Anything that needs the session goes through our own domain, where the cookie is first-party.
@@ -34,12 +35,19 @@ api.interceptors.response.use(undefined, (error: AxiosError) => {
   return Promise.reject(error);
 });
 
+/** Whether asking once more may help. A refusal stays a refusal, and after a full wait the admin decides. */
+export function worthRetrying(error: unknown): boolean {
+  if (!axios.isAxiosError(error)) return false;
+  const status = error.response?.status;
+  return status ? status >= 500 && status !== 504 : error.code !== 'ECONNABORTED';
+}
+
 export function apiErrorMessage(error: unknown, fallback = 'Something went wrong. Try again.'): string {
   if (!axios.isAxiosError(error)) return fallback;
   const data = error.response?.data as { message?: string; errors?: Array<{ field?: string; message: string }> } | undefined;
   if (data?.errors?.length) return data.errors.map((e) => e.message).join('. ');
   if (typeof data?.message === 'string') return data.message;
-  if (error.code === 'ECONNABORTED') return 'The server took too long to answer. Try again.';
+  if (error.code === 'ECONNABORTED' || error.response?.status === 504) return 'The server took too long to answer. Try again.';
   if (!error.response) return 'Cannot reach the server. Check your connection and try again.';
   return fallback;
 }

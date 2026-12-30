@@ -1,6 +1,7 @@
 import { NextFunction, Request, Response } from 'express';
 import { Prisma } from '@prisma/client';
 import multer from 'multer';
+import { databaseUnavailable } from '../config/database';
 import { env } from '../config/env';
 
 type FieldError = { field?: string; message: string };
@@ -17,12 +18,17 @@ export function errorHandler(err: any, _req: Request, res: Response, _next: Next
   let message: string = err?.message ?? 'Internal server error';
   let errors: FieldError[] | undefined = err?.errors;
 
+  const unavailable = databaseUnavailable(err);
   if (err instanceof multer.MulterError) {
     statusCode = err.code === 'LIMIT_FILE_SIZE' ? 413 : 400;
     message = MULTER_MESSAGES[err.code] ?? 'Upload failed.';
   } else if (err?.type === 'entity.parse.failed') {
     statusCode = 400;
     message = 'Request body is not valid JSON.';
+  } else if (unavailable) {
+    statusCode = 503;
+    errors = undefined;
+    message = 'The database is not answering right now. Try again in a moment.';
   } else if (err instanceof Prisma.PrismaClientKnownRequestError) {
     errors = undefined;
     if (err.code === 'P2002') {
@@ -51,7 +57,7 @@ export function errorHandler(err: any, _req: Request, res: Response, _next: Next
   if (statusCode >= 500) {
     // Always log server faults; without this a production 500 leaves no trace.
     console.error(err);
-    if (env.isProduction && !err?.isOperational) {
+    if (env.isProduction && !err?.isOperational && !unavailable) {
       message = 'Internal server error';
       errors = undefined;
     }

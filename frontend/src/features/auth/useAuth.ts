@@ -17,7 +17,7 @@ export function useLoginMutation() {
 }
 
 export function useSessionQuery() {
-  return useQuery({ queryKey: SESSION, queryFn: authService.me, retry: false, staleTime: 5 * 60_000 });
+  return useQuery({ queryKey: SESSION, queryFn: authService.me, staleTime: 5 * 60_000 });
 }
 
 export function useLogoutMutation() {

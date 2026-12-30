@@ -18,6 +18,8 @@ const nextConfig = {
     remotePatterns: [{ protocol: 'https', hostname: 'res.cloudinary.com' }],
   },
   experimental: {
+    // Longer than the 30 seconds the API may take, so its own answer reaches the browser.
+    proxyTimeout: 35_000,
     // Going back to a filtered list shows it at once instead of asking the server again.
     staleTimes: { dynamic: 30 },
     // The site and the admin area each have their own root layout, so the shared 404 page is separate.

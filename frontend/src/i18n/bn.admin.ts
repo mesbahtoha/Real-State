@@ -11,6 +11,8 @@ export const ADMIN_BN: Dictionary = {
   'Enter your password': 'পাসওয়ার্ড লিখুন',
   'Your session ended. Sign in again to continue.': 'আপনার সেশন শেষ হয়ে গেছে। আবার সাইন ইন করুন।',
   'Checking your session': 'সেশন যাচাই হচ্ছে',
+  'This is taking longer than usual. The server may be waking up.': 'স্বাভাবিকের চেয়ে বেশি সময় লাগছে। সার্ভার হয়তো চালু হচ্ছে।',
+  'The database is not answering right now. Try again in a moment.': 'ডেটাবেস এই মুহূর্তে সাড়া দিচ্ছে না। একটু পরে আবার চেষ্টা করুন।',
   'View site': 'সাইট দেখুন',
   'Collapse sidebar': 'সাইডবার ছোট করুন',
   'Expand sidebar': 'সাইডবার বড় করুন',
